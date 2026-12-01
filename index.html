@@ -421,6 +421,50 @@
       white-space: nowrap;
     }
 
+    /* 欧美3D立体漫画文字特效 */
+    .comic-3d-text {
+      font-family: "Impact", "Arial Black", "PingFang SC", "Microsoft YaHei", sans-serif;
+      font-weight: 900;
+      letter-spacing: 0.8px;
+      color: #ffffff;
+      -webkit-text-stroke: 1.5px #1a1a1a;
+      text-shadow:
+        0 1px 0 #c92a2a,
+        0 2px 0 #a61e4d,
+        0 3px 0 #1a1a1a,
+        2px 4px 0 #1a1a1a,
+        -1px -1px 0 #1a1a1a;
+    }
+
+    .hud-score-banner {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 4px;
+      background: linear-gradient(180deg, #ff922b 0%, #e8590c 100%);
+      border: 3px solid #1a1a1a;
+      border-radius: 12px;
+      box-shadow: 3px 3px 0 #1a1a1a;
+      padding: 2px 10px 3px;
+      transform: rotate(-1.5deg);
+      transition: transform 0.1s ease;
+    }
+
+    .hud-score-banner.bump {
+      transform: rotate(-1.5deg) scale(1.14);
+    }
+
+    .hud-score-label {
+      font-size: 11px;
+      font-weight: 900;
+      color: #fff9db;
+      text-shadow: 1.5px 1.5px 0 #1a1a1a;
+    }
+
+    .hud-score-val {
+      font-size: 20px;
+      line-height: 1.05;
+    }
+
     /* ======================== 2. 角色选择 Character Select ======================== */
     #char-select-ui {
       position: absolute;
@@ -1022,11 +1066,12 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 6px;
       font-size: 11.5px;
       font-weight: 900;
       color: #fff9db;
       text-shadow: 1.5px 1.5px 0 #1a1a1a;
-      padding: 0 4px;
+      padding: 0 2px;
     }
 
     #zone-banner {
@@ -1294,7 +1339,6 @@
     <div id="danger-vignette"></div>
     <div id="comic-popups"></div>
     <div id="toast-msg">提示</div>
-    <input id="portrait-file-input" type="file" accept="image/*" style="display:none;" />
 
     <!-- 1. 主菜单 -->
     <div id="main-menu-ui" class="show">
@@ -1349,7 +1393,7 @@
       <div class="screen-top-bar">
         <button id="char-back-btn" class="comic-btn back-btn" type="button">‹</button>
         <div class="skew-banner">选择打工人 · 5人</div>
-        <button id="char-import-btn" class="comic-btn import-mini-btn" type="button">导入原图</button>
+        <div style="width:38px;"></div>
       </div>
 
       <div class="char-bottom-panel">
@@ -1360,14 +1404,9 @@
             <div class="char-skill-badge" id="char-skill-badge">【拒绝加班】</div>
           </div>
           <div class="char-detail-desc" id="char-detail-desc"></div>
-          <div style="display:grid;grid-template-columns:1fr auto;gap:8px;">
-            <button id="char-confirm-btn" class="comic-btn btn-green" style="padding:10px;font-size:14.5px;" type="button">
-              就决定是你了！返回主菜单
-            </button>
-            <button id="char-reset-img-btn" class="comic-btn btn-cream" style="padding:10px 10px;font-size:11.5px;" type="button">
-              重置立绘
-            </button>
-          </div>
+          <button id="char-confirm-btn" class="comic-btn btn-green" style="width:100%;padding:10px;font-size:14.5px;" type="button">
+            就决定是你了！返回主菜单
+          </button>
         </div>
       </div>
     </div>
@@ -1377,7 +1416,7 @@
       <div class="screen-top-bar">
         <button id="codex-back-btn" class="comic-btn back-btn" type="button">‹</button>
         <div class="skew-banner">拦路BOSS · 图鉴</div>
-        <button id="codex-import-btn" class="comic-btn import-mini-btn" type="button">导入原图</button>
+        <div style="width:38px;"></div>
       </div>
 
       <div class="codex-bottom-panel">
@@ -1448,7 +1487,10 @@
         <div class="hud-sub-stats">
           <span id="hud-dist-text">距离 0 / 920m</span>
           <span id="hud-combo-text">连击 0 · 金币×1</span>
-          <span id="hud-score-text">得分 0</span>
+          <div class="hud-score-banner" id="hud-score-banner">
+            <span class="hud-score-label">SCORE</span>
+            <span class="comic-3d-text hud-score-val" id="hud-score-text">0</span>
+          </div>
         </div>
 
         <div id="zone-banner">进入新区域：开放式办公区！</div>
@@ -1518,7 +1560,7 @@
 
   <script>
     /* ==========================================================================
-       1. 核心配置：5位Q版打工人、3位职场BOSS、6大差异化章节×6关 = 36关
+       1. 核心配置数据：5位打工人、3位拦路BOSS、6大章节主题与36关路线数据
        ========================================================================== */
     const CHARACTERS = [
       {
@@ -1526,45 +1568,45 @@
         name: '小贺',
         skillName: '拒绝加班',
         mechTag: '加速并撞飞所有障碍物',
-        desc: '戴着黑灰空顶遮阳帽的活力打工人。开启【拒绝加班】后大幅加速，无敌撞飞前方所有障碍物与拦路同事，拉大视野与速度线！',
+        desc: '【拒绝加班】准点下班捍卫者！发动后大幅提速并进入无敌狂暴状态，直接撞飞前方一切障碍物与拦路同事。',
         duration: 6.0,
-        shout: '拒绝加班！'
+        shout: '拒绝加班！冲啊！'
       },
       {
         id: 'yangyu',
         name: '洋芋',
         skillName: '偷偷摸鱼',
         mechTag: '穿墙隐身 + 全车道磁铁吸金币',
-        desc: '手捧冰美式/奶茶的古风少女。开启【偷偷摸鱼】后半透明隐身穿透所有障碍与同事（同事头顶冒?），并开启全车道磁铁狂吸金币！',
-        duration: 6.8,
-        shout: '带薪摸鱼中~'
+        desc: '【偷偷摸鱼】端着冰美式悄无声息溜走！进入带薪隐身状态直接穿透所有障碍物，同时开启全车道强力磁铁自动吸取金币。',
+        duration: 6.5,
+        shout: '偷偷摸鱼~看不见我！'
       },
       {
         id: 'xiaojiao',
         name: '小焦',
         skillName: '我开摆了',
-        mechTag: '离地悬浮自动巡航，解放双手',
-        desc: '身穿米灰连帽拉链卫衣的佛系青年。开启【我开摆了】后大字型水平离地悬浮自动巡航，自动避障吸金币，落地附带1秒无敌保护！',
-        duration: 7.2,
-        shout: '爱咋咋地！'
+        mechTag: '离地悬浮自动巡航，彻底解放双手',
+        desc: '【我开摆了】彻底躺平，爱咋咋地！角色大字型离地悬浮高空自动巡航，无视一切地面与半空障碍并自动追逐金币，落地附带无敌保护。',
+        duration: 6.5,
+        shout: '我开摆了！Zzz...'
       },
       {
         id: 'xinyue',
         name: '新月',
         skillName: '感恩戴德',
-        mechTag: '障碍全变双倍金币，爆发刷分',
-        desc: '佩戴珍珠流苏云肩的职场锦鲤。开启【感恩戴德】后，场上已有及持续新刷出的障碍与同事全部转化为双倍金币，金币得分×2！',
-        duration: 6.5,
-        shout: '谢谢老板！'
+        mechTag: '障碍物全变双倍金币，爆发刷分',
+        desc: '【感恩戴德】用职场正能量感化一切困难！瞬间将场上已有及后续出现的障碍物全部转化为双倍金币，技能期间金币收益翻倍！',
+        duration: 6.0,
+        shout: '感恩戴德！全变金币！'
       },
       {
         id: 'wenwen',
         name: '雯雯',
         skillName: '任劳任怨',
         mechTag: '长效护盾 + 撞障不减速反加分',
-        desc: '头戴橙金牡丹花冠的卷王担当。开启【任劳任怨】后获得长效文件咖啡护盾，撞障不减速直接弹飞并拍出DONE!印章，反奖+5金币！',
-        duration: 9.5,
-        shout: '好的收到！'
+        desc: '【任劳任怨】超强执行力打工人！生成长效旋转文件咖啡护盾，撞到障碍物不仅不减速，还能直接解决障碍并额外奖励金币与加分。',
+        duration: 8.5,
+        shout: '好的收到！马上解决！'
       }
     ];
 
@@ -1576,9 +1618,9 @@
         danger: '危险度 ★★★★★',
         bio: '运营部主管，PUA当饭吃，小伙伴们的头号劲敌！噩梦来袭~~',
         quote: '“别跑呀，这个核心指标还需要再跑一遍验证，也就耽误两小时。”',
-        warn1: '先别走！紧急工单！',
-        warn2: '哪里跑！核心指标还没验证！',
-        catchLine: '终于追上你了！今晚把转化漏斗重跑三遍再走！'
+        warn1: '静姐：走这么早？复盘会还没开呢！',
+        warn2: '静姐追上来了：跑得掉吗你！',
+        catchLine: '抓到你了！今晚把运营复盘PPT改到凌晨再走！'
       },
       najie: {
         id: 'najie',
@@ -1586,10 +1628,10 @@
         title: '报告部主管',
         danger: '危险度 ★★★★☆',
         bio: '报告部主管，善良的大姐姐，可惜这并不能改变需要加班的事实。',
-        quote: '“先别急着关电脑呀，这版方案视觉再微调三版，今晚发我邮箱哦～”',
-        warn1: '等等！方案又改了！',
-        warn2: '哪里跑！方案还没改完！',
-        catchLine: '抓到你啦～今晚把36版视觉方案微调完再回家哦！'
+        quote: '“辛苦啦宝子，这个周报数据再帮忙润色一版嘛，很快的~”',
+        warn1: '娜姐：等一下呀，数据口径还有点小调整~',
+        warn2: '娜姐在身后：别跑太快，报表还没核对呢！',
+        catchLine: '终于追上你啦~这份总结报告陪姐姐一起改完吧！'
       },
       feizhuren: {
         id: 'feizhuren',
@@ -1597,151 +1639,61 @@
         title: '公司副总',
         danger: '危险度 ★★★★★',
         bio: '公司副总，拖延症狂魔，经常会自作主张的提出一些奇怪需求促使你加班。',
-        quote: '“明天一早大领导要看数据，今晚大家发扬一下精神，加个小班。”',
-        warn1: '站住！报表还没核对！',
-        warn2: '休想早退！回来开个小会！',
-        catchLine: '跑得挺快啊！今晚发扬精神把季度数据全补齐！'
+        quote: '“我刚灵光一闪，把方案五彩斑斓的黑再调出点科技感，明早就要！”',
+        warn1: '费主任：留步！我刚想到一个绝妙的新需求！',
+        warn2: '费主任逼近：这个需求很简单，五分钟就能改好！',
+        catchLine: '抓到你了！来，咱们聊聊五彩斑斓的黑怎么实现！'
       }
     };
+
     const NPC_LIST = [NPCS.jingjie, NPCS.najie, NPCS.feizhuren];
 
     const CHAPTER_THEMES = [
-      {
-        id: 0,
-        name: '第一章 · 开放式办公区',
-        area: '开放式办公区',
-        timeLabel: '工作日 17:59',
-        bgHex: 0xd99b52,
-        floorHex: 0xffe885,
-        wallHex: 0xd98a3c,
-        ceilHex: 0x5c3c24,
-        trimHex: 0xffd43b,
-        sideProp: 'desk'
-      },
-      {
-        id: 1,
-        name: '第二章 · 档案备品库',
-        area: '档案备品库',
-        timeLabel: '周五 18:05',
-        bgHex: 0x5c7cfa,
-        floorHex: 0xc5d6e8,
-        wallHex: 0x4c6ef5,
-        ceilHex: 0x2b3a67,
-        trimHex: 0x3bc9db,
-        sideProp: 'shelf'
-      },
-      {
-        id: 2,
-        name: '第三章 · 夕阳会议长廊',
-        area: '夕阳会议长廊',
-        timeLabel: '周二 18:30',
-        bgHex: 0xf76707,
-        floorHex: 0xffd8a8,
-        wallHex: 0xe8590c,
-        ceilHex: 0x5f2710,
-        trimHex: 0xffa94d,
-        sideProp: 'glass'
-      },
-      {
-        id: 3,
-        name: '第四章 · 霓虹机房',
-        area: '霓虹机房',
-        timeLabel: '周四 19:45',
-        bgHex: 0x231942,
-        floorHex: 0x1e1b33,
-        wallHex: 0x364fc7,
-        ceilHex: 0x110e1f,
-        trimHex: 0x22b8cf,
-        sideProp: 'server'
-      },
-      {
-        id: 4,
-        name: '第五章 · 复古茶水间',
-        area: '复古茶水间',
-        timeLabel: '周三 20:15',
-        bgHex: 0x20c997,
-        floorHex: 0xd3f9d8,
-        wallHex: 0x12b886,
-        ceilHex: 0x1b4332,
-        trimHex: 0xff8787,
-        sideProp: 'cafe'
-      },
-      {
-        id: 5,
-        name: '第六章 · 深夜地库',
-        area: '深夜地库',
-        timeLabel: '周五 21:30',
-        bgHex: 0x2b2d42,
-        floorHex: 0x343a40,
-        wallHex: 0x495057,
-        ceilHex: 0x1a1b1e,
-        trimHex: 0xfcc419,
-        sideProp: 'pillar'
-      }
+      { id: 0, name: '第一章 · 平日下班', area: '开放式办公区', timeLabel: '工作日 17:59', bgHex: 0xd99b52, floorHex: 0xffe885, wallHex: 0xd98a3c, ceilHex: 0x5c3c24, trimHex: 0xffd43b },
+      { id: 1, name: '第二章 · 周五冲刺', area: '档案室备品库', timeLabel: '周五 18:01', bgHex: 0x6c8ead, floorHex: 0xd0ebff, wallHex: 0x5c7cfa, ceilHex: 0x2b3a55, trimHex: 0x74c0fc },
+      { id: 2, name: '第三章 · 需求评审夜', area: '夕阳会议长廊', timeLabel: '周三 19:15', bgHex: 0xe87948, floorHex: 0xffd8a8, wallHex: 0xd9480f, ceilHex: 0x4a2518, trimHex: 0xffa94d },
+      { id: 3, name: '第四章 · 上线攻坚战', area: '霓虹数据机房', timeLabel: '周四 20:30', bgHex: 0x2b2144, floorHex: 0x3b3355, wallHex: 0x231942, ceilHex: 0x140f26, trimHex: 0x22b8cf },
+      { id: 4, name: '第五章 · 续命咖啡局', area: '复古茶水间', timeLabel: '周二 21:00', bgHex: 0x4ea885, floorHex: 0xd3f9d8, wallHex: 0x2f9e44, ceilHex: 0x1b4332, trimHex: 0x8ce99a },
+      { id: 5, name: '第六章 · 末班车冲刺', area: '深夜地下车库', timeLabel: '周五 22:45', bgHex: 0x343a40, floorHex: 0x495057, wallHex: 0x212529, ceilHex: 0x141619, trimHex: 0xfcc419 }
     ];
 
-    const STAGE_TITLES = [
-      '还有一分钟下班', '领导说开个小会', '甲方又改需求了', '电梯满员了', '赶上最后一班车', '周五临时盘点',
-      '档案柜大清查', '借调去支援仓库', '打印机又卡纸了', '盘点表少了一页', '货梯正在检修中', '冲出备品库大门',
-      '临时拉通对齐会', 'PPT字体再调大点', '跨部门需求评审', '周报还没写完呢', '会议室偶遇总监', '突破夕阳会议廊',
-      '生产环境小抖动', '紧急回滚版本包', '服务器风扇狂转', '测试环境又挂了', '接口联调最后一遍', '冲出霓虹机房',
-      '咖啡机刚好没豆', '行政发了加班餐', '谁点的全员奶茶', '微波炉排队十人', '吧台区在开脑暴', '告别复古茶水间',
-      '地库出口大堵车', '电梯卡在负二层', '忘带工卡刷门禁', '副总在车库招手', '最后百米大冲刺', '彻底逃离写字楼！'
-    ];
-
-    const NPC_DIALOG_BANK = {
-      jingjie: [
-        '别跑呀，这个核心指标还需要再跑一遍验证，也就耽误两小时。',
-        '我看你今天状态不错，顺手把明天的复盘PPT也搭个框架吧？',
-        '刚下班就走？年轻人要多沉淀，这个转化漏斗再拆三层！'
-      ],
-      najie: [
-        '先别急着关电脑呀，这版方案视觉再微调三版，今晚发我邮箱哦～',
-        '辛苦啦，大领导说封面颜色不够大气，再改最后一版就真不改了！',
-        '报告里的数据口径刚变了，麻烦你再重新导一版图表呀～'
-      ],
-      feizhuren: [
-        '明天一早大领导要看数据，今晚大家发扬一下精神，加个小班。',
-        '我刚想到了一个绝妙的新方向，咱们现在碰个头聊一小时！',
-        '这周进度稍微有点紧，大家今晚稍微晚点走，把尾项清一清。'
-      ]
-    };
-
-    const PLAYER_RETORT_BANK = [
-      '下班时间到！天王老子来了也留不住我！',
-      '已读乱回！我的工位已经自动进入休眠模式！',
-      '明天再说！现在谁也别想阻挡我冲向地铁站！'
+    const LEVEL_SCRIPTS = [
+      { title: '还有一分钟下班', npc: 'jingjie', npcLine: '还有一分钟下班？先把今天的日活转化漏斗再拆三层！', playerLine: '到点了！表格明天再拆，我先撤了！' },
+      { title: '领导说开个小会', npc: 'feizhuren', npcLine: '大家先别走，占大家五分钟快速对齐一下明年的大方向！', playerLine: '五分钟起步两小时，溜了溜了！' },
+      { title: '甲方又改需求了', npc: 'najie', npcLine: '宝子，客户刚发来第18版反馈，帮忙顺手把报告改一下嘛~', playerLine: '娜姐对不起，我的电脑已经自动关机了！' },
+      { title: '电梯满员了', npc: 'jingjie', npcLine: '电梯挤不上去正好回来把那个紧急排期表填完！', playerLine: '我走消防楼梯百米冲刺也绝不回头！' },
+      { title: '赶上最后一班车', npc: 'feizhuren', npcLine: '年轻人要有狼性，把Logo放大十倍的同时再缩小一点！', playerLine: '末班地铁不等人，再见了费主任！' },
+      { title: '周五临时盘点', npc: 'najie', npcLine: '周五下班前要把备品库的文具清单再核对一遍哦~', playerLine: '清单已发邮箱，周末愉快娜姐！' }
     ];
 
     const LEVELS = Array.from({ length: 36 }, (_, idx) => {
+      const num = idx + 1;
       const chapter = Math.floor(idx / 6);
-      const subIdx = idx % 6;
-      const npcKeys = ['jingjie', 'najie', 'feizhuren'];
-      const npcId = npcKeys[(idx + chapter) % 3];
-      const npcLines = NPC_DIALOG_BANK[npcId];
+      const tpl = LEVEL_SCRIPTS[idx % LEVEL_SCRIPTS.length];
+      const npcOrder = ['jingjie', 'najie', 'feizhuren'];
+      const npcId = idx < 6 ? tpl.npc : npcOrder[(idx + chapter) % npcOrder.length];
       return {
-        num: idx + 1,
+        num,
         chapter,
-        title: STAGE_TITLES[idx],
+        title: idx < 6 ? tpl.title : `${CHAPTER_THEMES[chapter].area}·挑战${(idx % 6) + 1}`,
         npcId,
-        npcLine: npcLines[idx % npcLines.length],
-        playerLine: PLAYER_RETORT_BANK[idx % PLAYER_RETORT_BANK.length],
+        npcLine: tpl.npcLine,
+        playerLine: tpl.playerLine,
         length: 920 + idx * 110,
-        speed: 17.6 + chapter * 1.45 + subIdx * 0.28,
-        doubleObsChance: Math.min(0.76, 0.24 + idx * 0.015),
-        spawnInterval: Math.max(0.60, 1.42 - idx * 0.022),
-        movingChance: Math.min(0.45, chapter * 0.08 + subIdx * 0.01)
+        speed: Math.min(28, 18 + idx * 0.28),
+        spawnInterval: Math.max(0.62, 1.26 - idx * 0.017),
+        doubleObsChance: Math.min(0.75, 0.25 + idx * 0.014),
+        movingChance: Math.min(0.48, 0.08 + idx * 0.011)
       };
     });
 
-    const TOTAL_ALL_LEVELS_LENGTH = LEVELS.reduce((acc, lv) => acc + lv.length, 0);
+    const TOTAL_ALL_LEVELS_LENGTH = LEVELS.reduce((sum, lv) => sum + lv.length, 0);
     const ENDLESS_ZONE_STEP = 600;
 
     /* ==========================================================================
-       2. 存档系统 & 自定义原图持久化
+       2. 存档系统
        ========================================================================== */
     const STORAGE_KEY = 'offwork_parkour_save_v5';
-    const CUSTOM_IMG_KEY = 'offwork_custom_portraits_v1';
 
     const saveData = {
       selectedChar: 'xiaohe',
@@ -1752,23 +1704,16 @@
       bestEndlessDist: 0,
       previewAllLevels: false
     };
-    let customPortraits = {};
 
     function loadSave() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) Object.assign(saveData, JSON.parse(raw));
-        const imgRaw = localStorage.getItem(CUSTOM_IMG_KEY);
-        if (imgRaw) customPortraits = JSON.parse(imgRaw);
       } catch (e) {}
     }
 
     function writeSave() {
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(saveData)); } catch (e) {}
-    }
-
-    function writeCustomPortraits() {
-      try { localStorage.setItem(CUSTOM_IMG_KEY, JSON.stringify(customPortraits)); } catch (e) {}
     }
 
     function showToast(msg) {
@@ -1868,48 +1813,78 @@
         }
       }
     }
+
     const audio = new RetroAudio();
 
     /* ==========================================================================
-       4. 双层高精度 2D Q版立绘系统（512×512 手绘Canvas + 自动原图智能裁切 + 导入原图）
+       4. 角色 2D 头像系统：直接读取同目录图片（自动兼容 .png / .jpg）+ 高清绘制兜底
        ========================================================================== */
-    const portraitMap = {};
-    const LOCAL_IMG_CANDIDATES = {
-      xiaohe: ['./小贺.jpg', './小贺.png', './小贺.webp', './xiaohe.jpg', './xiaohe.png', './images/xiaohe.jpg'],
-      yangyu: ['./洋芋.jpg', './洋芋.png', './洋芋.webp', './yangyu.jpg', './yangyu.png', './images/yangyu.jpg'],
-      xiaojiao: ['./小焦.jpg', './小焦.png', './小焦.webp', './xiaojiao.jpg', './xiaojiao.png', './images/xiaojiao.jpg'],
-      xinyue: ['./新月.jpg', './新月.png', './新月.webp', './xinyue.jpg', './xinyue.png', './images/xinyue.jpg'],
-      wenwen: ['./雯雯.jpg', './雯雯.png', './雯雯.webp', './wenwen.jpg', './wenwen.png', './images/wenwen.jpg'],
-      jingjie: ['./静姐.webp', './静姐.png', './静姐.jpg', './jingjie.webp', './images/静姐.webp'],
-      najie: ['./娜姐.webp', './娜姐.png', './娜姐.jpg', './najie.webp', './images/娜姐.webp'],
-      feizhuren: ['./费主任.webp', './费主任.png', './费主任.jpg', './feizhuren.webp', './images/费主任.webp']
+    const LOCAL_IMG_FILES = {
+      xiaohe: ['./xh.png', './xh.jpg'],
+      yangyu: ['./yy.png', './yy.jpg'],
+      xiaojiao: ['./xj.png', './xj.jpg'],
+      xinyue: ['./xy.png', './xy.jpg'],
+      wenwen: ['./ww.png', './ww.jpg'],
+      najie: ['./nj.png', './nj.jpg'],
+      jingjie: ['./jj.png', './jj.jpg'],
+      feizhuren: ['./fzr.png', './fzr.jpg']
     };
 
-    function smartCropToPortraitDataUrl(img) {
+    const portraitMap = {};
+
+    function smartCropToPortraitDataUrl(img, id) {
       const c = document.createElement('canvas');
       c.width = 512;
       c.height = 512;
       const ctx = c.getContext('2d');
-      ctx.fillStyle = '#ffffff';
+      const bgColors = {
+        xiaohe: '#d3f9d8', yangyu: '#d0ebff', xiaojiao: '#e9ecef', xinyue: '#ffe3e3',
+        wenwen: '#fff3bf', jingjie: '#e9ecef', najie: '#fff0f6', feizhuren: '#dbe4ff'
+      };
+      ctx.fillStyle = bgColors[id] || '#fff9db';
       ctx.fillRect(0, 0, 512, 512);
 
       const ratio = img.width / img.height;
       if (ratio > 1.25) {
-        // 16:9 设定三视图：精准裁切左侧 0%~39% 的大头 Q 版半身像区域
-        const sx = 0;
         const sw = Math.floor(img.width * 0.39);
         const sh = img.height;
         const scale = Math.min(512 / sw, 512 / sh);
         const dw = sw * scale;
         const dh = sh * scale;
-        ctx.drawImage(img, sx, 0, sw, sh, (512 - dw) / 2, (512 - dh) / 2, dw, dh);
+        ctx.drawImage(img, 0, 0, sw, sh, (512 - dw) / 2, (512 - dh) / 2, dw, dh);
       } else {
         const size = Math.min(img.width, img.height);
         const sx = (img.width - size) / 2;
         const sy = (img.height - size) / 2;
         ctx.drawImage(img, sx, sy, size, size, 0, 0, 512, 512);
       }
-      return c.toDataURL('image/jpeg', 0.88);
+
+      // 若四角为纯黑背景（如 ww.jpg），将边缘连通黑色区域替换为暖黄底色
+      try {
+        const imgData = ctx.getImageData(0, 0, 512, 512);
+        const d = imgData.data;
+        const isBlack = (idx) => d[idx] < 14 && d[idx + 1] < 14 && d[idx + 2] < 14;
+        if (isBlack(0) && isBlack(511 * 4)) {
+          const visited = new Uint8Array(512 * 512);
+          const stack = [0, 511, 511 * 512, 511 * 512 + 511];
+          while (stack.length) {
+            const p = stack.pop();
+            if (visited[p]) continue;
+            visited[p] = 1;
+            const i = p * 4;
+            if (!isBlack(i)) continue;
+            d[i] = 255; d[i + 1] = 243; d[i + 2] = 191; d[i + 3] = 255;
+            const x = p % 512, y = (p / 512) | 0;
+            if (x > 0) stack.push(p - 1);
+            if (x < 511) stack.push(p + 1);
+            if (y > 0) stack.push(p - 512);
+            if (y < 511) stack.push(p + 512);
+          }
+          ctx.putImageData(imgData, 0, 0);
+        }
+      } catch (e) {}
+
+      return c.toDataURL('image/png');
     }
 
     function refreshAllPortraitImages(id) {
@@ -1920,32 +1895,30 @@
       });
     }
 
-    function probeLocalImages() {
-      Object.keys(LOCAL_IMG_CANDIDATES).forEach((id) => {
-        if (customPortraits[id]) return;
-        const urls = LOCAL_IMG_CANDIDATES[id];
+    function loadLocalDirectoryPortraits() {
+      Object.keys(LOCAL_IMG_FILES).forEach((id) => {
+        const candidates = LOCAL_IMG_FILES[id];
         let idx = 0;
         const tryNext = () => {
-          if (idx >= urls.length) return;
+          if (idx >= candidates.length) return;
+          const fileUrl = candidates[idx++];
           const img = new Image();
-          img.crossOrigin = 'anonymous';
           img.onload = () => {
             try {
-              portraitMap[id] = smartCropToPortraitDataUrl(img);
-              refreshAllPortraitImages(id);
-            } catch (e) {}
+              portraitMap[id] = smartCropToPortraitDataUrl(img, id);
+            } catch (e) {
+              portraitMap[id] = fileUrl;
+            }
+            refreshAllPortraitImages(id);
           };
-          img.onerror = () => {
-            idx++;
-            tryNext();
-          };
-          img.src = urls[idx];
+          img.onerror = tryNext;
+          img.src = fileUrl;
         };
         tryNext();
       });
     }
 
-    /* 512x512 高精度卡通手绘风 Canvas Q版半身像（开箱即用，高度还原8张参考图） */
+    /* 512x512 高精度卡通手绘风 Canvas Q版半身像（离线沙盒兜底） */
     function generateHighResPortrait(id) {
       const c = document.createElement('canvas');
       c.width = 512;
@@ -2278,9 +2251,9 @@
     function initAllPortraits() {
       const allIds = ['xiaohe', 'yangyu', 'xiaojiao', 'xinyue', 'wenwen', 'jingjie', 'najie', 'feizhuren'];
       allIds.forEach((id) => {
-        portraitMap[id] = customPortraits[id] || generateHighResPortrait(id);
+        portraitMap[id] = generateHighResPortrait(id);
       });
-      probeLocalImages();
+      loadLocalDirectoryPortraits();
     }
 
     /* ==========================================================================
@@ -2334,31 +2307,33 @@
       return group;
     }
 
-    function createOutlinedCapsule(r, h, mat, scaleFactor = 1.06) {
+    function createLatheOutlined(points, mat, scaleFactor = 1.032, segments = 20) {
+      // Three.js LatheGeometry 要求点集从下往上（y 递增）才能生成朝外法线；若从上往下则反转
+      const ordered = points[0][1] > points[points.length - 1][1] ? [...points].reverse() : [...points];
+      const yMin = ordered[0][1];
+      const yMax = ordered[ordered.length - 1][1];
+      const yMid = (yMin + yMax) * 0.5;
+
+      // 首尾封口至 r=0 形成全闭合流形
+      const closedPts = [];
+      if (ordered[0][0] > 0.001) closedPts.push(new THREE.Vector2(0, yMin));
+      ordered.forEach(([r, y]) => closedPts.push(new THREE.Vector2(r, y)));
+      const last = ordered[ordered.length - 1];
+      if (last[0] > 0.001) closedPts.push(new THREE.Vector2(0, yMax));
+
+      const geo = new THREE.LatheGeometry(closedPts, segments);
       const group = new THREE.Group();
-      const cylGeo = new THREE.CylinderGeometry(r, r, h, 14);
-      const sphGeo = new THREE.SphereGeometry(r, 14, 10);
-
-      const body = new THREE.Mesh(cylGeo, mat);
-      const top = new THREE.Mesh(sphGeo, mat);
-      top.position.y = h * 0.5;
-      const bot = new THREE.Mesh(sphGeo, mat);
-      bot.position.y = -h * 0.5;
-      group.add(body, top, bot);
-
-      const ob = new THREE.Mesh(cylGeo, outlineBlackMat);
-      ob.scale.set(scaleFactor, 1.02, scaleFactor);
-      const ot = new THREE.Mesh(sphGeo, outlineBlackMat);
-      ot.position.y = h * 0.5; ot.scale.setScalar(scaleFactor);
-      const obot = new THREE.Mesh(sphGeo, outlineBlackMat);
-      obot.position.y = -h * 0.5; obot.scale.setScalar(scaleFactor);
-      group.add(ob, ot, obot);
-
+      const main = new THREE.Mesh(geo, mat);
+      const out = new THREE.Mesh(geo, outlineBlackMat);
+      const yScale = 1.025;
+      out.scale.set(scaleFactor, yScale, scaleFactor);
+      out.position.y = yMid * (1 - yScale);
+      group.add(main, out);
       return group;
     }
 
     /* ==========================================================================
-       6. 2.2头身 Q版3D建模工厂（彻底修复正面 +Z 面部五官贴面，永不消失！）
+       6. 精致 2.2 头身 Q版盲盒手办 3D 建模工厂（全闭合流形几何 + 还原8张参考图）
        ========================================================================== */
     function create3DFaceTexture(mood = 'normal', opts = {}) {
       const c = document.createElement('canvas');
@@ -2469,26 +2444,35 @@
       const bodyPivot = new THREE.Group();
       root.add(bodyPivot);
 
-      const headR = 0.44;
-      const skinMat = toonMat(0xffe2ce);
+      const headR = 0.43;
+      const skinMat = toonMat(0xffdfc4);
+      const blushMat = new THREE.MeshBasicMaterial({ color: 0xff9e9e, transparent: true, opacity: 0.65 });
       const headGroup = new THREE.Group();
-      headGroup.position.set(0, 1.24, 0);
+      headGroup.position.set(0, 1.18, 0);
       bodyPivot.add(headGroup);
 
-      // 头部主球体 + 紧密粗黑外扩描边球
-      const headGeo = new THREE.SphereGeometry(headR, 24, 18);
+      // 闭合头部主球体 + 精细均匀黑描边
+      const headGeo = new THREE.SphereGeometry(headR, 32, 24);
       const headMain = new THREE.Mesh(headGeo, skinMat);
-      const headOutline = new THREE.Mesh(new THREE.SphereGeometry(headR + 0.026, 24, 18), outlineBlackMat);
+      headMain.scale.set(1.05, 0.96, 0.98);
+      const headOutline = new THREE.Mesh(new THREE.SphereGeometry(headR + 0.014, 32, 24), outlineBlackMat);
+      headOutline.scale.set(1.05, 0.96, 0.98);
       headGroup.add(headMain, headOutline);
 
-      // 左右小圆耳
+      // 左右小圆耳 + 立体腮红豆
       [-1, 1].forEach((s) => {
-        const ear = createOutlinedMesh(new THREE.SphereGeometry(0.105, 12, 10), skinMat, 1.1);
-        ear.position.set(s * (headR + 0.02), -0.02, 0);
+        const ear = createOutlinedMesh(new THREE.SphereGeometry(0.088, 14, 12), skinMat, 1.05);
+        ear.scale.set(0.75, 1.05, 0.85);
+        ear.position.set(s * (headR * 1.04), -0.03, -0.02);
         headGroup.add(ear);
+
+        const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.048, 10, 8), blushMat);
+        cheek.scale.set(1.2, 0.75, 0.4);
+        cheek.position.set(s * 0.23, -0.09, headR * 0.90);
+        headGroup.add(cheek);
       });
 
-      // 【核心修复】正向 +Z 曲面贴面方案：phi = Math.PI/2 精确朝向 +Z，严禁 rotation.y！
+      // 正向 +Z 曲面贴面方案（半径 0.446 > headOutline 的 0.444，绝不被黑边遮挡）
       const textures = {
         normal: create3DFaceTexture('normal', faceOpts),
         happy: create3DFaceTexture('happy', faceOpts),
@@ -2502,30 +2486,28 @@
         transparent: true,
         alphaTest: 0.05,
         side: THREE.FrontSide,
-        depthWrite: false,
-        polygonOffset: true,
-        polygonOffsetFactor: -2,
-        polygonOffsetUnits: -2
+        depthWrite: false
       });
 
       const faceGeo = new THREE.SphereGeometry(
-        headR + 0.02,
-        24,
-        16,
-        Math.PI / 2 - 0.62,
-        1.24,
-        Math.PI / 2 - 0.48,
-        0.96
+        headR + 0.016,
+        28,
+        18,
+        Math.PI / 2 - 0.60,
+        1.20,
+        Math.PI / 2 - 0.46,
+        0.92
       );
       const faceMesh = new THREE.Mesh(faceGeo, faceMat);
+      faceMesh.scale.set(1.05, 0.96, 0.98);
       faceMesh.rotation.set(0, 0, 0);
-      faceMesh.renderOrder = 3;
+      faceMesh.renderOrder = 5;
       headGroup.add(faceMesh);
 
       // 接地阴影圈
       const shadowDisc = new THREE.Mesh(
-        new THREE.CircleGeometry(0.46, 20),
-        new THREE.MeshBasicMaterial({ color: 0x1a1a1a, transparent: true, opacity: 0.28 })
+        new THREE.CircleGeometry(0.44, 24),
+        new THREE.MeshBasicMaterial({ color: 0x1a1a1a, transparent: true, opacity: 0.26 })
       );
       shadowDisc.rotation.x = -Math.PI / 2;
       shadowDisc.position.y = 0.01;
@@ -2534,42 +2516,69 @@
       return { root, bodyPivot, headGroup, skinMat, faceMat, textures, headR };
     }
 
-    function attachStandardLimbs(bodyPivot, skinMat, sleeveMat, pantsMat, shoeMat) {
+    // 全闭合后置发罩球（shifted -0.088 in Z，面部完全敞开，零内翻黑壳）
+    function createClosedHairVolume(hairMat, backDrop = 0.14) {
+      const capGroup = new THREE.Group();
+      const crown = createOutlinedMesh(new THREE.SphereGeometry(0.452, 28, 22), hairMat, 1.03);
+      crown.scale.set(1.07, 1.00, 1.02);
+      crown.position.set(0, 0.055, -0.088);
+      capGroup.add(crown);
+
+      if (backDrop > 0) {
+        const nape = createOutlinedMesh(new THREE.SphereGeometry(0.42, 22, 16), hairMat, 1.03);
+        nape.scale.set(1.05, 0.90, 0.86);
+        nape.position.set(0, -backDrop, -0.14);
+        capGroup.add(nape);
+      }
+      return capGroup;
+    }
+
+    function attachStandardLimbs(bodyPivot, skinMat, sleeveMat, pantsMat, shoeMat, isSkirt = false) {
       const armL = new THREE.Group();
-      armL.position.set(-0.30, 0.80, 0);
+      armL.position.set(-0.27, 0.74, 0);
       bodyPivot.add(armL);
-      const sleeveL = createOutlinedCapsule(0.095, 0.20, sleeveMat, 1.08);
-      sleeveL.position.y = -0.10;
-      const handL = createOutlinedMesh(new THREE.SphereGeometry(0.082, 12, 10), skinMat, 1.1);
-      handL.position.y = -0.24;
+      const sleeveL = createLatheOutlined([[0.055, 0.04], [0.088, -0.02], [0.098, -0.17], [0.072, -0.18]], sleeveMat, 1.04, 16);
+      sleeveL.rotation.z = -0.14;
+      const handL = createOutlinedMesh(new THREE.SphereGeometry(0.068, 14, 12), skinMat, 1.05);
+      handL.position.set(-0.02, -0.22, 0);
       armL.add(sleeveL, handL);
 
       const armR = new THREE.Group();
-      armR.position.set(0.30, 0.80, 0);
+      armR.position.set(0.27, 0.74, 0);
       bodyPivot.add(armR);
-      const sleeveR = createOutlinedCapsule(0.095, 0.20, sleeveMat, 1.08);
-      sleeveR.position.y = -0.10;
-      const handR = createOutlinedMesh(new THREE.SphereGeometry(0.082, 12, 10), skinMat, 1.1);
-      handR.position.y = -0.24;
+      const sleeveR = createLatheOutlined([[0.055, 0.04], [0.088, -0.02], [0.098, -0.17], [0.072, -0.18]], sleeveMat, 1.04, 16);
+      sleeveR.rotation.z = 0.14;
+      const handR = createOutlinedMesh(new THREE.SphereGeometry(0.068, 14, 12), skinMat, 1.05);
+      handR.position.set(0.02, -0.22, 0);
       armR.add(sleeveR, handR);
 
       const legL = new THREE.Group();
-      legL.position.set(-0.14, 0.38, 0);
+      legL.position.set(-0.125, 0.34, 0);
       bodyPivot.add(legL);
-      const pantL = createOutlinedCapsule(0.098, 0.18, pantsMat, 1.08);
-      pantL.position.y = -0.09;
-      const shoeL = createOutlinedMesh(new THREE.BoxGeometry(0.19, 0.10, 0.26), shoeMat, 1.08);
-      shoeL.position.set(0, -0.24, 0.03);
-      legL.add(pantL, shoeL);
+      if (!isSkirt) {
+        const pantL = createLatheOutlined([[0.082, 0.02], [0.092, -0.10], [0.086, -0.20], [0.065, -0.21]], pantsMat, 1.04, 16);
+        legL.add(pantL);
+      }
+      const shoeL = createOutlinedMesh(new THREE.SphereGeometry(0.095, 14, 10), shoeMat, 1.05);
+      shoeL.scale.set(0.95, 0.62, 1.38);
+      shoeL.position.set(0, -0.25, 0.035);
+      const soleL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.032, 0.23), toonMat(0xffffff));
+      soleL.position.set(0, -0.295, 0.035);
+      legL.add(shoeL, soleL);
 
       const legR = new THREE.Group();
-      legR.position.set(0.14, 0.38, 0);
+      legR.position.set(0.125, 0.34, 0);
       bodyPivot.add(legR);
-      const pantR = createOutlinedCapsule(0.098, 0.18, pantsMat, 1.08);
-      pantR.position.y = -0.09;
-      const shoeR = createOutlinedMesh(new THREE.BoxGeometry(0.19, 0.10, 0.26), shoeMat, 1.08);
-      shoeR.position.set(0, -0.24, 0.03);
-      legR.add(pantR, shoeR);
+      if (!isSkirt) {
+        const pantR = createLatheOutlined([[0.082, 0.02], [0.092, -0.10], [0.086, -0.20], [0.065, -0.21]], pantsMat, 1.04, 16);
+        legR.add(pantR);
+      }
+      const shoeR = createOutlinedMesh(new THREE.SphereGeometry(0.095, 14, 10), shoeMat, 1.05);
+      shoeR.scale.set(0.95, 0.62, 1.38);
+      shoeR.position.set(0, -0.25, 0.035);
+      const soleR = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.032, 0.23), toonMat(0xffffff));
+      soleR.position.set(0, -0.295, 0.035);
+      legR.add(shoeR, soleR);
 
       return { armL, armR, legL, legR };
     }
@@ -2604,344 +2613,351 @@
 
     function buildPlayableCharacter(charId) {
       if (charId === 'xiaohe') {
+        // 小贺 (xh.png): 栗棕蓬松碎发+右顶卷翘发簇 + 黑灰空顶遮阳帽(右侧双白方标) + 森林绿翻领外套配白T
         const base = createChibiBase();
-        const brownHair = toonMat(0x4a2c1d);
-        const capDark = toonMat(0x3b3e42);
-        const greenJacket = toonMat(0x2f7d57);
-        const whiteTee = toonMat(0xf8f9fa);
+        const brownHair = toonMat(0x4b2c20);
+        const capDark = toonMat(0x3c3e42);
+        const greenJacket = toonMat(0x387d5c);
+        const lapelGreen = toonMat(0x44966f);
+        const whiteTee = toonMat(0xf7f7f7);
         const shoeDark = toonMat(0x2b2d30);
 
-        const backHair = createOutlinedMesh(new THREE.SphereGeometry(0.43, 16, 12), brownHair, 1.05);
-        backHair.position.set(0, 0.08, -0.11);
-        base.headGroup.add(backHair);
+        base.headGroup.add(createClosedHairVolume(brownHair, 0.05));
+        const cowlick = createOutlinedMesh(new THREE.SphereGeometry(0.15, 14, 12), brownHair, 1.04);
+        cowlick.scale.set(1.25, 0.85, 1.0);
+        cowlick.position.set(0.08, 0.46, -0.04);
+        base.headGroup.add(cowlick);
 
-        [[-0.16, 0.46, 0.02, 0.20], [0.05, 0.51, 0.0, 0.22], [0.22, 0.43, -0.02, 0.18]].forEach(([x, y, z, r]) => {
-          const puff = createOutlinedMesh(new THREE.SphereGeometry(r, 12, 10), brownHair, 1.06);
-          puff.position.set(x, y, z);
-          base.headGroup.add(puff);
+        [-0.12, 0.02, 0.14].forEach((bx, idx) => {
+          const bang = createOutlinedMesh(new THREE.ConeGeometry(0.075, 0.13, 10), brownHair, 1.04);
+          bang.rotation.x = Math.PI * 0.86;
+          bang.rotation.z = (idx - 1) * -0.18;
+          bang.position.set(bx, 0.21, 0.39);
+          base.headGroup.add(bang);
         });
 
-        // 黑灰空顶遮阳帽（严格位于 y >= 0.22，不遮挡五官）
-        const capBand = createOutlinedMesh(new THREE.CylinderGeometry(0.47, 0.47, 0.12, 20, 1, true), capDark, 1.04);
-        capBand.position.set(0, 0.23, 0);
-        base.headGroup.add(capBand);
-
-        const brim = createOutlinedMesh(new THREE.CylinderGeometry(0.44, 0.52, 0.04, 16, 1, false, -0.82, 1.64), capDark, 1.06);
-        brim.position.set(0, 0.19, 0.18);
+        // 闭合环形空顶遮阳帽带 + 前伸遮阳帽檐 + 右侧双白小方标
+        const visorRing = createOutlinedMesh(new THREE.TorusGeometry(0.45, 0.052, 12, 28), capDark, 1.04);
+        visorRing.rotation.x = Math.PI * 0.48;
+        visorRing.scale.set(1.06, 1.02, 1.15);
+        visorRing.position.set(0, 0.24, -0.02);
+        const brim = createOutlinedMesh(new THREE.SphereGeometry(0.36, 18, 12), capDark, 1.04);
+        brim.scale.set(1.18, 0.14, 0.82);
+        brim.position.set(0, 0.21, 0.34);
         brim.rotation.x = 0.14;
-        base.headGroup.add(brim);
+        base.headGroup.add(visorRing, brim);
 
-        [0.08, 0.16].forEach((bx) => {
-          const badge = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.052, 0.025), new THREE.MeshBasicMaterial({ color: 0xffffff }));
-          badge.position.set(bx, 0.24, 0.47);
+        [0.24, 0.31].forEach((bx, idx) => {
+          const badge = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.045, 0.025), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+          badge.position.set(bx, 0.26 - idx * 0.015, 0.41 - idx * 0.04);
+          badge.rotation.y = 0.55;
           base.headGroup.add(badge);
         });
 
-        const torso = new THREE.Group();
-        torso.position.y = 0.62;
-        base.bodyPivot.add(torso);
-        torso.add(createOutlinedMesh(new THREE.CylinderGeometry(0.24, 0.29, 0.50, 14), greenJacket, 1.055));
-        const tee = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.44, 0.09), whiteTee);
-        tee.position.set(0, 0, 0.24);
-        torso.add(tee);
+        const jacket = createLatheOutlined([[0.15, 0.26], [0.21, 0.22], [0.26, 0.02], [0.29, -0.22], [0.25, -0.24]], greenJacket, 1.032, 20);
+        jacket.position.y = 0.58;
+        base.bodyPivot.add(jacket);
 
-        const limbs = attachStandardLimbs(base.bodyPivot, base.skinMat, greenJacket, greenJacket, shoeDark);
+        const tee = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.235, 0.45, 14, 1, false, -0.52, 1.04), whiteTee);
+        tee.position.set(0, 0.58, 0.072);
+        base.bodyPivot.add(tee);
+
+        [-1, 1].forEach((s) => {
+          const lapel = createOutlinedMesh(new THREE.BoxGeometry(0.08, 0.18, 0.04), lapelGreen, 1.05);
+          lapel.position.set(s * 0.12, 0.72, 0.21);
+          lapel.rotation.z = s * -0.24;
+          base.bodyPivot.add(lapel);
+        });
+
+        const limbs = attachStandardLimbs(base.bodyPivot, base.skinMat, greenJacket, greenJacket, shoeDark, false);
         return wrapCharacterAPI(base, limbs);
       }
 
       if (charId === 'yangyu') {
+        // 洋芋 (yy.png): 乌黑双环冲天发髻(红发带) + 蓝紫花簇 + 金流苏步摇 + 额头花钿 + 天蓝汉服红蝴蝶结 + 冰美式
         const base = createChibiBase({ huadian: true, lashes: true });
-        const blackHair = toonMat(0x1f1c22);
-        const skyBlue = toonMat(0x5aa9e6);
+        const blackHair = toonMat(0x1e1b22);
+        const skyBlue = toonMat(0x5aa4df);
         const crimson = toonMat(0xd9383a);
         const creamSkirt = toonMat(0xf5e8c7);
         const goldMat = toonMat(0xfcc419);
 
-        const backHair = createOutlinedMesh(new THREE.SphereGeometry(0.43, 16, 12), blackHair, 1.05);
-        backHair.position.set(0, 0.04, -0.14);
-        base.headGroup.add(backHair);
+        base.headGroup.add(createClosedHairVolume(blackHair, 0.08));
 
         [-1, 1].forEach((s) => {
-          const loop = createOutlinedMesh(new THREE.TorusGeometry(0.18, 0.055, 8, 14, Math.PI * 1.15), blackHair, 1.07);
-          loop.position.set(s * 0.20, 0.52, -0.05);
-          loop.rotation.z = s * -0.25;
+          const loop = createOutlinedMesh(new THREE.TorusGeometry(0.16, 0.044, 10, 22), blackHair, 1.04);
+          loop.scale.set(0.85, 1.35, 0.85);
+          loop.position.set(s * 0.17, 0.52, -0.05);
+          loop.rotation.z = s * -0.22;
           base.headGroup.add(loop);
 
-          const tie = createOutlinedMesh(new THREE.CylinderGeometry(0.068, 0.068, 0.05, 10), crimson, 1.1);
-          tie.position.set(s * 0.18, 0.37, -0.04);
+          const tie = createOutlinedMesh(new THREE.CylinderGeometry(0.058, 0.058, 0.048, 12), crimson, 1.06);
+          tie.position.set(s * 0.16, 0.36, -0.04);
           base.headGroup.add(tie);
 
-          const flower = createOutlinedMesh(new THREE.SphereGeometry(0.095, 10, 8), toonMat(0x91a7ff), 1.08);
-          flower.position.set(s * 0.39, 0.28, 0.06);
-          base.headGroup.add(flower);
+          const f1 = createOutlinedMesh(new THREE.SphereGeometry(0.085, 12, 10), toonMat(0x74c0fc), 1.04);
+          f1.position.set(s * 0.37, 0.28, 0.02);
+          const f2 = createOutlinedMesh(new THREE.SphereGeometry(0.072, 12, 10), toonMat(0xb197fc), 1.04);
+          f2.position.set(s * 0.44, 0.18, 0.0);
+          base.headGroup.add(f1, f2);
 
-          const pin = createOutlinedMesh(new THREE.CylinderGeometry(0.014, 0.014, 0.32, 6), goldMat, 1.12);
-          pin.position.set(s * 0.46, 0.02, 0.04);
+          const pin = createOutlinedMesh(new THREE.CylinderGeometry(0.012, 0.012, 0.30, 8), goldMat, 1.06);
+          pin.position.set(s * 0.47, -0.04, 0.02);
           base.headGroup.add(pin);
         });
 
-        const torso = new THREE.Group();
-        torso.position.y = 0.62;
-        base.bodyPivot.add(torso);
-        torso.add(createOutlinedMesh(new THREE.CylinderGeometry(0.22, 0.28, 0.38, 14), skyBlue, 1.055));
-        const sash = createOutlinedMesh(new THREE.CylinderGeometry(0.285, 0.295, 0.10, 14), crimson, 1.06);
-        sash.position.y = -0.14;
-        torso.add(sash);
-        const skirt = createOutlinedMesh(new THREE.CylinderGeometry(0.28, 0.38, 0.36, 16), creamSkirt, 1.05);
-        skirt.position.y = -0.32;
-        torso.add(skirt);
+        const blouse = createLatheOutlined([[0.15, 0.24], [0.21, 0.18], [0.24, 0.02]], skyBlue, 1.032, 20);
+        blouse.position.y = 0.58;
+        const sash = createLatheOutlined([[0.235, 0.04], [0.245, -0.04]], crimson, 1.035, 20);
+        sash.position.y = 0.58;
+        const bow = createOutlinedMesh(new THREE.BoxGeometry(0.14, 0.08, 0.05), crimson, 1.08);
+        bow.position.set(0, 0.57, 0.24);
+        const skirt = createLatheOutlined([[0.24, -0.03], [0.32, -0.28], [0.36, -0.48], [0.32, -0.50]], creamSkirt, 1.03, 22);
+        skirt.position.y = 0.58;
+        base.bodyPivot.add(blouse, sash, bow, skirt);
 
-        const limbs = attachStandardLimbs(base.bodyPivot, base.skinMat, skyBlue, creamSkirt, crimson);
-        const cup = createOutlinedMesh(new THREE.CylinderGeometry(0.075, 0.058, 0.18, 12), toonMat(0x5c3c24), 1.08);
-        cup.position.set(0, -0.23, 0.10);
-        const straw = createOutlinedMesh(new THREE.CylinderGeometry(0.012, 0.012, 0.14, 6), toonMat(0xffffff), 1.1);
-        straw.position.set(0, -0.09, 0.10);
-        limbs.armR.add(cup, straw);
+        const limbs = attachStandardLimbs(base.bodyPivot, base.skinMat, skyBlue, creamSkirt, crimson, true);
+        const cup = createOutlinedMesh(new THREE.CylinderGeometry(0.068, 0.052, 0.16, 14), toonMat(0x4e2e1e), 1.05);
+        cup.position.set(0.02, -0.20, 0.11);
+        const lid = createOutlinedMesh(new THREE.CylinderGeometry(0.072, 0.072, 0.022, 14), toonMat(0xffffff), 1.05);
+        lid.position.set(0.02, -0.115, 0.11);
+        const straw = createOutlinedMesh(new THREE.CylinderGeometry(0.01, 0.01, 0.12, 8), toonMat(0xffffff), 1.06);
+        straw.position.set(0.02, -0.06, 0.11);
+        limbs.armR.add(cup, lid, straw);
 
         return wrapCharacterAPI(base, limbs);
       }
 
       if (charId === 'xiaojiao') {
+        // 小焦 (xj.png): 乌黑锯齿碎刘海短发 + 浅米灰拉链连帽卫衣 + 白T + 深藏青长裤
         const base = createChibiBase();
-        const blackHair = toonMat(0x1f1c22);
-        const beigeHoodie = toonMat(0xdcd6c8);
+        const blackHair = toonMat(0x1e1b22);
+        const beigeHoodie = toonMat(0xe2ddd0);
         const whiteTee = toonMat(0xffffff);
-        const navyPants = toonMat(0x24303c);
+        const navyPants = toonMat(0x24303e);
         const brownShoe = toonMat(0x4a3525);
 
-        const backHair = createOutlinedMesh(new THREE.SphereGeometry(0.43, 16, 12), blackHair, 1.05);
-        backHair.position.set(0, 0.08, -0.10);
-        base.headGroup.add(backHair);
+        base.headGroup.add(createClosedHairVolume(blackHair, 0.04));
+        [-0.22, -0.11, 0, 0.11, 0.22].forEach((bx, idx) => {
+          const bang = createOutlinedMesh(new THREE.ConeGeometry(0.075, 0.14, 8), blackHair, 1.04);
+          bang.rotation.x = Math.PI * 0.88;
+          bang.position.set(bx, 0.23 - (idx % 2) * 0.025, 0.38);
+          base.headGroup.add(bang);
+        });
 
-        for (let i = -2; i <= 2; i++) {
-          const spike = createOutlinedMesh(new THREE.ConeGeometry(0.11, 0.22, 8), blackHair, 1.07);
-          spike.position.set(i * 0.14, 0.45 - Math.abs(i) * 0.03, 0.02);
-          spike.rotation.z = -i * 0.22;
-          base.headGroup.add(spike);
-        }
+        const hoodie = createLatheOutlined([[0.16, 0.25], [0.22, 0.20], [0.27, 0.0], [0.29, -0.22], [0.25, -0.24]], beigeHoodie, 1.032, 20);
+        hoodie.position.y = 0.58;
+        const tee = new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.23, 0.45, 14, 1, false, -0.48, 0.96), whiteTee);
+        tee.position.set(0, 0.58, 0.072);
+        const hood = createOutlinedMesh(new THREE.TorusGeometry(0.19, 0.058, 10, 18), beigeHoodie, 1.04);
+        hood.rotation.x = Math.PI * 0.42;
+        hood.position.set(0, 0.78, -0.10);
+        base.bodyPivot.add(hoodie, tee, hood);
 
-        const torso = new THREE.Group();
-        torso.position.y = 0.62;
-        base.bodyPivot.add(torso);
-        torso.add(createOutlinedMesh(new THREE.CylinderGeometry(0.24, 0.29, 0.50, 14), beigeHoodie, 1.055));
-        const tee = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.44, 0.09), whiteTee);
-        tee.position.set(0, 0, 0.24);
-        torso.add(tee);
-        const hood = createOutlinedMesh(new THREE.TorusGeometry(0.20, 0.068, 8, 14), beigeHoodie, 1.06);
-        hood.rotation.x = Math.PI * 0.38;
-        hood.position.set(0, 0.20, -0.10);
-        torso.add(hood);
-
-        const limbs = attachStandardLimbs(base.bodyPivot, base.skinMat, beigeHoodie, navyPants, brownShoe);
+        const limbs = attachStandardLimbs(base.bodyPivot, base.skinMat, beigeHoodie, navyPants, brownShoe, false);
         return wrapCharacterAPI(base, limbs);
       }
 
       if (charId === 'xinyue') {
+        // 新月 (xy.png): 中分盘发 + 双白珍珠 + 左侧双金环簪 + 青蓝金红凤冠 + 珍珠云肩 + 朱红汉服
         const base = createChibiBase({ lashes: true });
-        const blackHair = toonMat(0x1f1c22);
-        const crimsonDress = toonMat(0xc93b2b);
+        const blackHair = toonMat(0x1e1b22);
+        const crimsonDress = toonMat(0xc63d2d);
         const pearlWhite = toonMat(0xfff9eb);
         const tealSkirt = toonMat(0x4b7b96);
         const crownBlue = toonMat(0x74c0fc);
         const goldMat = toonMat(0xfcc419);
 
-        const bun = createOutlinedMesh(new THREE.SphereGeometry(0.26, 14, 12), blackHair, 1.05);
-        bun.position.set(0, 0.46, -0.08);
-        const backHair = createOutlinedMesh(new THREE.SphereGeometry(0.43, 16, 12), blackHair, 1.05);
-        backHair.position.set(0, 0.03, -0.14);
-        base.headGroup.add(bun, backHair);
+        base.headGroup.add(createClosedHairVolume(blackHair, 0.14));
+        const bun = createOutlinedMesh(new THREE.SphereGeometry(0.22, 16, 14), blackHair, 1.035);
+        bun.position.set(0, 0.44, -0.08);
+        base.headGroup.add(bun);
 
-        const crown = createOutlinedMesh(new THREE.ConeGeometry(0.22, 0.22, 8), crownBlue, 1.08);
-        crown.position.set(0, 0.44, 0.18);
-        const gem = createOutlinedMesh(new THREE.SphereGeometry(0.05, 8, 8), crimsonDress, 1.12);
-        gem.position.set(0, 0.40, 0.28);
-        base.headGroup.add(crown, gem);
+        const crownBase = createOutlinedMesh(new THREE.BoxGeometry(0.32, 0.08, 0.12), crownBlue, 1.05);
+        crownBase.position.set(0, 0.36, 0.12);
+        const crownPeak = createOutlinedMesh(new THREE.ConeGeometry(0.11, 0.17, 8), goldMat, 1.05);
+        crownPeak.position.set(0, 0.46, 0.12);
+        const gem = createOutlinedMesh(new THREE.SphereGeometry(0.038, 10, 8), crimsonDress, 1.06);
+        gem.position.set(0, 0.39, 0.19);
+        base.headGroup.add(crownBase, crownPeak, gem);
 
         [-1, 1].forEach((s) => {
-          const pearl = createOutlinedMesh(new THREE.SphereGeometry(0.038, 8, 8), pearlWhite, 1.15);
-          pearl.position.set(s * 0.26, 0.27, 0.26);
-          const pin = createOutlinedMesh(new THREE.CylinderGeometry(0.013, 0.013, 0.25, 6), goldMat, 1.15);
+          const pearl = createOutlinedMesh(new THREE.SphereGeometry(0.032, 10, 8), pearlWhite, 1.08);
+          pearl.position.set(s * 0.25, 0.25, 0.23);
+          base.headGroup.add(pearl);
+        });
+        [0.14, 0.24].forEach((py) => {
+          const pin = createOutlinedMesh(new THREE.CylinderGeometry(0.011, 0.011, 0.22, 8), goldMat, 1.08);
           pin.rotation.z = Math.PI / 2;
-          pin.position.set(s * 0.46, 0.20, -0.04);
-          base.headGroup.add(pearl, pin);
+          pin.position.set(-0.44, py, -0.06);
+          base.headGroup.add(pin);
         });
 
-        const torso = new THREE.Group();
-        torso.position.y = 0.62;
-        base.bodyPivot.add(torso);
-        torso.add(createOutlinedMesh(new THREE.CylinderGeometry(0.23, 0.28, 0.40, 14), crimsonDress, 1.055));
-        const shawl = createOutlinedMesh(new THREE.ConeGeometry(0.39, 0.26, 16, 1, true), pearlWhite, 1.06);
-        shawl.position.y = 0.12;
-        torso.add(shawl);
-        const skirt = createOutlinedMesh(new THREE.CylinderGeometry(0.28, 0.39, 0.36, 16), tealSkirt, 1.05);
-        skirt.position.y = -0.32;
-        torso.add(skirt);
+        const top = createLatheOutlined([[0.15, 0.24], [0.22, 0.18], [0.25, -0.04]], crimsonDress, 1.032, 20);
+        top.position.y = 0.58;
+        const shawl = createLatheOutlined([[0.17, 0.23], [0.33, 0.09], [0.37, 0.01]], pearlWhite, 1.035, 22);
+        shawl.position.y = 0.58;
+        const skirt = createLatheOutlined([[0.25, -0.04], [0.33, -0.28], [0.37, -0.48], [0.33, -0.50]], tealSkirt, 1.03, 22);
+        skirt.position.y = 0.58;
+        base.bodyPivot.add(top, shawl, skirt);
 
-        const limbs = attachStandardLimbs(base.bodyPivot, base.skinMat, crimsonDress, tealSkirt, toonMat(0x2b1d14));
+        const limbs = attachStandardLimbs(base.bodyPivot, base.skinMat, crimsonDress, tealSkirt, toonMat(0x2b1d14), true);
         return wrapCharacterAPI(base, limbs);
       }
 
-      // 角色5：雯雯（大橙牡丹唐髻 + 蓝红渐变齐胸襦裙）
+      // 雯雯 (ww.jpg): 唐风两侧蓬松发髻 + 硕大橙金牡丹与粉莲花饰 + 金流苏步摇 + 蓝红渐变齐胸襦裙
       const base = createChibiBase({ huadian: true, openMouth: true, lashes: true });
-      const blackHair = toonMat(0x1f1c22);
+      const blackHair = toonMat(0x1e1b22);
       const royalBlue = toonMat(0x2b6cb0);
       const coralOrange = toonMat(0xd95338);
       const peonyOrange = toonMat(0xff922b);
-      const peonyPink = toonMat(0xff8787);
+      const peonyPink = toonMat(0xffa8a8);
       const goldMat = toonMat(0xfcc419);
 
-      const bun = createOutlinedMesh(new THREE.SphereGeometry(0.26, 14, 12), blackHair, 1.05);
-      bun.position.set(0, 0.46, -0.08);
-      const backHair = createOutlinedMesh(new THREE.SphereGeometry(0.43, 16, 12), blackHair, 1.05);
-      backHair.position.set(0, 0.03, -0.14);
-      base.headGroup.add(bun, backHair);
+      base.headGroup.add(createClosedHairVolume(blackHair, 0.10));
+      const bun = createOutlinedMesh(new THREE.SphereGeometry(0.24, 16, 14), blackHair, 1.035);
+      bun.position.set(0, 0.44, -0.08);
+      base.headGroup.add(bun);
 
-      const flower1 = createOutlinedMesh(new THREE.SphereGeometry(0.15, 12, 10), peonyOrange, 1.07);
-      flower1.position.set(-0.22, 0.36, 0.18);
-      const flower2 = createOutlinedMesh(new THREE.SphereGeometry(0.12, 10, 8), peonyPink, 1.07);
-      flower2.position.set(0.20, 0.39, 0.14);
-      const tassel = createOutlinedMesh(new THREE.CylinderGeometry(0.016, 0.016, 0.36, 6), goldMat, 1.12);
-      tassel.position.set(-0.48, 0.04, 0.06);
-      base.headGroup.add(flower1, flower2, tassel);
+      [-1, 1].forEach((s) => {
+        const puff = createOutlinedMesh(new THREE.SphereGeometry(0.17, 14, 12), blackHair, 1.035);
+        puff.scale.set(0.95, 1.25, 0.9);
+        puff.position.set(s * 0.40, 0.08, -0.05);
+        base.headGroup.add(puff);
+      });
 
-      const torso = new THREE.Group();
-      torso.position.y = 0.62;
-      base.bodyPivot.add(torso);
-      torso.add(createOutlinedMesh(new THREE.CylinderGeometry(0.23, 0.29, 0.40, 14), royalBlue, 1.055));
-      const chestBand = createOutlinedMesh(new THREE.CylinderGeometry(0.27, 0.29, 0.12, 14), coralOrange, 1.06);
-      chestBand.position.y = 0.02;
-      torso.add(chestBand);
-      const skirt = createOutlinedMesh(new THREE.CylinderGeometry(0.29, 0.39, 0.36, 16), coralOrange, 1.05);
-      skirt.position.y = -0.32;
-      torso.add(skirt);
+      const flower1 = createOutlinedMesh(new THREE.SphereGeometry(0.135, 14, 12), peonyOrange, 1.045);
+      flower1.position.set(-0.22, 0.34, 0.14);
+      const flower2 = createOutlinedMesh(new THREE.SphereGeometry(0.115, 12, 10), peonyPink, 1.045);
+      flower2.position.set(-0.14, 0.48, 0.04);
+      const flower3 = createOutlinedMesh(new THREE.SphereGeometry(0.075, 10, 8), toonMat(0xffffff), 1.05);
+      flower3.position.set(0.26, 0.33, 0.12);
+      const tassel = createOutlinedMesh(new THREE.CylinderGeometry(0.012, 0.012, 0.34, 8), goldMat, 1.06);
+      tassel.position.set(-0.48, 0.02, 0.02);
+      base.headGroup.add(flower1, flower2, flower3, tassel);
 
-      const limbs = attachStandardLimbs(base.bodyPivot, base.skinMat, royalBlue, coralOrange, toonMat(0x5c2b29));
+      const top = createLatheOutlined([[0.15, 0.24], [0.22, 0.18], [0.25, -0.02]], royalBlue, 1.032, 20);
+      top.position.y = 0.58;
+      const band = createLatheOutlined([[0.23, 0.06], [0.25, -0.02]], toonMat(0xfff9db), 1.035, 20);
+      band.position.y = 0.58;
+      const skirt = createLatheOutlined([[0.25, -0.02], [0.33, -0.28], [0.37, -0.48], [0.33, -0.50]], coralOrange, 1.03, 22);
+      skirt.position.y = 0.58;
+      base.bodyPivot.add(top, band, skirt);
+
+      const limbs = attachStandardLimbs(base.bodyPivot, base.skinMat, royalBlue, coralOrange, toonMat(0x5c2b29), true);
       return wrapCharacterAPI(base, limbs);
     }
 
     function buildNpcCharacter(npcId) {
-      const blackMat = toonMat(0x1f1c22);
+      const blackMat = toonMat(0x1e1b22);
 
       if (npcId === 'najie') {
+        // 娜姐 (nj.png): 中分长波浪黑发 + 银色镂空菱形耳环 + 纯白翻领西装 + 醒目红工牌挂绳
         const base = createChibiBase({ lashes: true });
         const whiteBlazer = toonMat(0xffffff);
         const blackSlacks = toonMat(0x212529);
         const redLanyard = toonMat(0xe03131);
         const silverMat = toonMat(0xdee2e6);
 
-        const torso = new THREE.Group();
-        torso.position.y = 0.62;
-        base.bodyPivot.add(torso);
-        torso.add(createOutlinedMesh(new THREE.CylinderGeometry(0.23, 0.27, 0.50, 14), whiteBlazer, 1.055));
-        const inner = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.44, 0.08), blackSlacks);
-        inner.position.set(0, 0, 0.23);
-        torso.add(inner);
-
-        const lanyard = createOutlinedMesh(new THREE.TorusGeometry(0.13, 0.022, 6, 12, Math.PI), redLanyard, 1.12);
-        lanyard.rotation.z = Math.PI;
-        lanyard.position.set(0, 0.18, 0.25);
-        torso.add(lanyard);
-
-        const longBack = createOutlinedCapsule(0.38, 0.68, blackMat, 1.045);
-        longBack.position.set(0, -0.10, -0.22);
-        base.headGroup.add(longBack);
+        base.headGroup.add(createClosedHairVolume(blackMat, 0.18));
+        const longWave = createLatheOutlined([[0.36, 0.05], [0.43, -0.22], [0.39, -0.46], [0.45, -0.68]], blackMat, 1.028, 22);
+        longWave.scale.set(1.06, 1, 0.72);
+        longWave.position.set(0, 0, -0.15);
+        base.headGroup.add(longWave);
 
         [-1, 1].forEach((s) => {
-          const topHair = createOutlinedMesh(new THREE.SphereGeometry(0.28, 12, 10), blackMat, 1.05);
-          topHair.position.set(s * 0.18, 0.30, -0.04);
-          base.headGroup.add(topHair);
+          const sideHair = createLatheOutlined([[0.06, 0.16], [0.095, -0.08], [0.08, -0.34], [0.04, -0.44]], blackMat, 1.04, 14);
+          sideHair.position.set(s * 0.42, 0.04, 0.01);
+          sideHair.rotation.z = s * 0.08;
+          base.headGroup.add(sideHair);
 
-          const wave = createOutlinedCapsule(0.11, 0.62, blackMat, 1.06);
-          wave.position.set(s * 0.44, -0.14, -0.06);
-          wave.rotation.z = s * 0.12;
-          base.headGroup.add(wave);
-
-          const earring = createOutlinedMesh(new THREE.OctahedronGeometry(0.052), silverMat, 1.15);
-          earring.position.set(s * 0.48, -0.14, 0.06);
+          const earring = createOutlinedMesh(new THREE.OctahedronGeometry(0.042), silverMat, 1.08);
+          earring.position.set(s * 0.46, -0.15, 0.03);
           base.headGroup.add(earring);
         });
 
-        const limbs = attachStandardLimbs(base.bodyPivot, base.skinMat, whiteBlazer, blackSlacks, blackSlacks);
+        const blazer = createLatheOutlined([[0.15, 0.25], [0.21, 0.20], [0.25, 0.0], [0.28, -0.22], [0.24, -0.24]], whiteBlazer, 1.032, 20);
+        blazer.position.y = 0.58;
+        const inner = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.22, 0.44, 14, 1, false, -0.46, 0.92), blackSlacks);
+        inner.position.set(0, 0.58, 0.072);
+        const lanyard = createOutlinedMesh(new THREE.TorusGeometry(0.115, 0.018, 8, 16, Math.PI), redLanyard, 1.06);
+        lanyard.rotation.z = Math.PI;
+        lanyard.position.set(0, 0.73, 0.225);
+        base.bodyPivot.add(blazer, inner, lanyard);
+
+        const limbs = attachStandardLimbs(base.bodyPivot, base.skinMat, whiteBlazer, blackSlacks, blackSlacks, false);
         return wrapCharacterAPI(base, limbs);
       }
 
       if (npcId === 'feizhuren') {
+        // 费主任 (fzr.png): 侧分整齐短发 + 细框方形眼镜 + 深藏青西装 + 浅蓝衬衫与斜纹领带
         const base = createChibiBase({ glasses: true });
         const navySuit = toonMat(0x23334c);
-        const lightShirt = toonMat(0xb8d4eb);
+        const lightShirt = toonMat(0xb7d4ea);
         const tieMat = toonMat(0x6c859e);
         const shoeMat = toonMat(0x1a1a1a);
 
-        const torso = new THREE.Group();
-        torso.position.y = 0.62;
-        base.bodyPivot.add(torso);
-        torso.add(createOutlinedMesh(new THREE.CylinderGeometry(0.24, 0.29, 0.50, 14), navySuit, 1.055));
-        const shirt = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.42, 0.08), lightShirt);
-        shirt.position.set(0, 0.02, 0.24);
-        const tie = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.34, 0.10), tieMat);
-        tie.position.set(0, -0.02, 0.25);
-        torso.add(shirt, tie);
+        base.headGroup.add(createClosedHairVolume(blackMat, 0.04));
+        const topWave = createOutlinedMesh(new THREE.SphereGeometry(0.32, 16, 12), blackMat, 1.03);
+        topWave.scale.set(1.18, 0.48, 1.05);
+        topWave.position.set(0.04, 0.36, 0.01);
+        base.headGroup.add(topWave);
 
-        const backHair = createOutlinedMesh(new THREE.SphereGeometry(0.43, 16, 12), blackMat, 1.05);
-        backHair.position.set(0, 0.07, -0.12);
-        const topPart = createOutlinedMesh(new THREE.SphereGeometry(0.36, 14, 10), blackMat, 1.05);
-        topPart.scale.set(1.12, 0.58, 1.02);
-        topPart.position.set(0, 0.32, 0.0);
-        base.headGroup.add(backHair, topPart);
-
-        // 极细 3D 立体眼镜框呼应
         const frameMat = new THREE.MeshBasicMaterial({ color: 0x1a1a1a });
-        [-0.14, 0.14].forEach((gx) => {
-          const rim = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.012, 6, 16), frameMat);
-          rim.position.set(gx, 0.0, 0.47);
+        [-0.135, 0.135].forEach((gx) => {
+          const rim = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.011, 8, 18), frameMat);
+          rim.position.set(gx, 0.0, 0.45);
           base.headGroup.add(rim);
         });
 
-        const limbs = attachStandardLimbs(base.bodyPivot, base.skinMat, navySuit, navySuit, shoeMat);
+        const suit = createLatheOutlined([[0.16, 0.25], [0.22, 0.20], [0.26, 0.0], [0.28, -0.22], [0.24, -0.24]], navySuit, 1.032, 20);
+        suit.position.y = 0.58;
+        const shirt = new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.22, 0.44, 14, 1, false, -0.45, 0.90), lightShirt);
+        shirt.position.set(0, 0.58, 0.072);
+        const tie = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.30, 0.04), tieMat);
+        tie.position.set(0, 0.56, 0.255);
+        base.bodyPivot.add(suit, shirt, tie);
+
+        const limbs = attachStandardLimbs(base.bodyPivot, base.skinMat, navySuit, navySuit, shoeMat, false);
         return wrapCharacterAPI(base, limbs);
       }
 
-      // 静姐：后置圆润发包 + 顶部中分弧形发片(y>=0.20) + 脸颊外侧内扣短发(|x|>=0.42)，零穿模！
+      // 静姐 (jj.png): 闭合后置发球 + 左右闭合内扣齐下巴波波头侧发 + 银色矩形耳钉 + 炭黑衬衫 + 深蓝工牌 + 左手手表
       const base = createChibiBase({ openMouth: true, lashes: true });
-      const charcoalMat = toonMat(0x2f3136);
+      const charcoalMat = toonMat(0x2d2f34);
       const pantsMat = toonMat(0x2b3642);
       const blueLanyard = toonMat(0x364fc7);
       const silverMat = toonMat(0xdbe4ff);
 
-      const torso = new THREE.Group();
-      torso.position.y = 0.62;
-      base.bodyPivot.add(torso);
-      torso.add(createOutlinedMesh(new THREE.CylinderGeometry(0.23, 0.27, 0.50, 14), charcoalMat, 1.055));
-      const lanyard = createOutlinedMesh(new THREE.TorusGeometry(0.13, 0.022, 6, 12, Math.PI), blueLanyard, 1.12);
-      lanyard.rotation.z = Math.PI;
-      lanyard.position.set(0, 0.18, 0.23);
-      torso.add(lanyard);
-
-      const backBob = createOutlinedMesh(new THREE.SphereGeometry(0.43, 16, 12), blackMat, 1.045);
-      backBob.scale.set(1.10, 1.0, 0.82);
-      backBob.position.set(0, 0.03, -0.20);
-      base.headGroup.add(backBob);
+      base.headGroup.add(createClosedHairVolume(blackMat, 0.12));
 
       [-1, 1].forEach((side) => {
-        const crownSide = createOutlinedMesh(new THREE.SphereGeometry(0.28, 14, 10), blackMat, 1.05);
-        crownSide.scale.set(1.05, 0.72, 0.98);
-        crownSide.position.set(side * 0.18, 0.29, -0.04);
-        crownSide.rotation.z = side * -0.22;
-        base.headGroup.add(crownSide);
+        const bobSide = createLatheOutlined(
+          [[0.04, 0.24], [0.11, 0.10], [0.12, -0.10], [0.09, -0.25], [0.03, -0.30]],
+          blackMat,
+          1.035,
+          16
+        );
+        bobSide.scale.set(0.82, 1.0, 1.25);
+        bobSide.position.set(side * 0.42, 0.02, -0.03);
+        bobSide.rotation.z = side * -0.12;
+        base.headGroup.add(bobSide);
 
-        const sideLock = createOutlinedCapsule(0.11, 0.40, blackMat, 1.06);
-        sideLock.position.set(side * 0.44, -0.03, -0.04);
-        sideLock.rotation.z = side * 0.16;
-        base.headGroup.add(sideLock);
-
-        const earring = createOutlinedMesh(new THREE.BoxGeometry(0.032, 0.095, 0.032), silverMat, 1.18);
-        earring.position.set(side * 0.47, -0.12, 0.06);
+        const earring = createOutlinedMesh(new THREE.BoxGeometry(0.026, 0.08, 0.026), silverMat, 1.08);
+        earring.position.set(side * 0.46, -0.12, 0.03);
         base.headGroup.add(earring);
       });
 
-      const limbs = attachStandardLimbs(base.bodyPivot, base.skinMat, charcoalMat, pantsMat, blackMat);
-      const watch = createOutlinedMesh(new THREE.CylinderGeometry(0.088, 0.088, 0.048, 10), toonMat(0x1a1a1a), 1.12);
-      watch.position.set(0, -0.22, 0);
+      const shirt = createLatheOutlined([[0.15, 0.25], [0.21, 0.20], [0.25, 0.0], [0.27, -0.22], [0.24, -0.24]], charcoalMat, 1.032, 20);
+      shirt.position.y = 0.58;
+      const lanyard = createOutlinedMesh(new THREE.TorusGeometry(0.115, 0.018, 8, 16, Math.PI), blueLanyard, 1.06);
+      lanyard.rotation.z = Math.PI;
+      lanyard.position.set(0, 0.73, 0.205);
+      base.bodyPivot.add(shirt, lanyard);
+
+      const limbs = attachStandardLimbs(base.bodyPivot, base.skinMat, charcoalMat, pantsMat, blackMat, false);
+      const watch = createOutlinedMesh(new THREE.CylinderGeometry(0.075, 0.075, 0.04, 12), toonMat(0x1a1a1a), 1.06);
+      watch.position.set(-0.02, -0.19, 0);
       limbs.armL.add(watch);
       return wrapCharacterAPI(base, limbs);
     }
@@ -4032,20 +4048,22 @@
         p.legL.rotation.set(0, 0, -0.35);
         p.legR.rotation.set(0, 0, 0.35);
       } else if (state.slideTimer > 0 && state.isGrounded) {
-        // 贴地滑铲压缩
-        p.bodyPivot.scale.set(1.16, 0.52, 1.16);
-        p.bodyPivot.rotation.set(0.32, 0, -dx * 0.14);
-        p.bodyPivot.position.y = 0;
-        p.legL.rotation.set(-0.85, 0, 0);
-        p.legR.rotation.set(-0.65, 0, 0);
-        p.armL.rotation.set(0.5, 0, -0.3);
-        p.armR.rotation.set(0.5, 0, 0.3);
+        // 真实贴地滑铲动作：后仰贴地、单腿前伸滑行、另一腿弯曲收拢（绝不蹲下压扁）
+        p.bodyPivot.scale.set(1, 1, 1);
+        p.bodyPivot.rotation.set(-1.12, 0.18, -dx * 0.14);
+        p.bodyPivot.position.y = 0.24;
+        p.headGroup.rotation.x = 0.65;
+        p.legR.rotation.set(-0.28, 0, 0.06);
+        p.legL.rotation.set(0.88, 0, -0.28);
+        p.armL.rotation.set(0.35, 0, -0.78);
+        p.armR.rotation.set(-0.45, 0, 0.78);
       } else if (!state.isGrounded) {
         // 跳跃动态拉伸与收腿
         const stretch = 1 + Math.min(0.18, Math.abs(state.velY) * 0.012);
         p.bodyPivot.scale.set(1 / Math.sqrt(stretch), stretch, 1 / Math.sqrt(stretch));
         p.bodyPivot.rotation.set(state.velY * 0.025, 0, -dx * 0.16);
         p.bodyPivot.position.y = 0;
+        p.headGroup.rotation.x = 0;
         p.armL.rotation.set(-0.9, 0, -0.25);
         p.armR.rotation.set(-0.9, 0, 0.25);
         p.legL.rotation.set(0.55, 0, 0);
@@ -4057,6 +4075,7 @@
         p.bodyPivot.scale.set(1, 1, 1);
         p.bodyPivot.rotation.set(0.08, 0, -dx * 0.18);
         p.bodyPivot.position.y = Math.abs(s) * 0.10;
+        p.headGroup.rotation.x = 0;
         p.legL.rotation.set(s * 0.78, 0, 0);
         p.legR.rotation.set(-s * 0.78, 0, 0);
         p.armL.rotation.set(-s * 0.68, 0, 0);
@@ -4248,7 +4267,17 @@
       document.getElementById('hud-coins').textContent = state.coins;
       document.getElementById('hud-combo-text').textContent =
         `连击 ${state.combo} · 金币×${state.multiplier}`;
-      document.getElementById('hud-score-text').textContent = `得分 ${state.score}`;
+
+      const scoreEl = document.getElementById('hud-score-text');
+      const prevScore = Number(scoreEl.dataset.val || 0);
+      scoreEl.textContent = state.score;
+      if (state.score !== prevScore) {
+        scoreEl.dataset.val = state.score;
+        const banner = document.getElementById('hud-score-banner');
+        banner.classList.add('bump');
+        clearTimeout(banner._t);
+        banner._t = setTimeout(() => banner.classList.remove('bump'), 110);
+      }
 
       let pct = 0;
       if (state.mode === 'endless') {
@@ -4688,50 +4717,9 @@
       // 角色选择按钮
       document.getElementById('char-back-btn').addEventListener('click', () => { audio.click(); showMainMenu(); });
       document.getElementById('char-confirm-btn').addEventListener('click', () => { audio.click(); showMainMenu(); });
-      document.getElementById('char-import-btn').addEventListener('click', () => {
-        audio.click();
-        state.importTargetId = saveData.selectedChar;
-        document.getElementById('portrait-file-input').click();
-      });
-      document.getElementById('char-reset-img-btn').addEventListener('click', () => {
-        audio.click();
-        const id = saveData.selectedChar;
-        delete customPortraits[id];
-        writeCustomPortraits();
-        portraitMap[id] = generateHighResPortrait(id);
-        refreshAllPortraitImages(id);
-        showToast('已恢复默认高清手绘立绘');
-      });
 
       // NPC图鉴按钮
       document.getElementById('codex-back-btn').addEventListener('click', () => { audio.click(); showMainMenu(); });
-      document.getElementById('codex-import-btn').addEventListener('click', () => {
-        audio.click();
-        state.importTargetId = state.codexNpcId;
-        document.getElementById('portrait-file-input').click();
-      });
-
-      // 原图导入文件回调（自动智能裁切三视图左侧大头立绘）
-      document.getElementById('portrait-file-input').addEventListener('change', (e) => {
-        const file = e.target.files && e.target.files[0];
-        e.target.value = '';
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = (ev) => {
-          const img = new Image();
-          img.onload = () => {
-            const dataUrl = smartCropToPortraitDataUrl(img);
-            const tid = state.importTargetId;
-            customPortraits[tid] = dataUrl;
-            portraitMap[tid] = dataUrl;
-            writeCustomPortraits();
-            refreshAllPortraitImages(tid);
-            showToast('原图立绘导入成功！');
-          };
-          img.src = ev.target.result;
-        };
-        reader.readAsDataURL(file);
-      });
 
       // 路线图按钮
       document.getElementById('roadmap-back-btn').addEventListener('click', () => { audio.click(); showMainMenu(); });
