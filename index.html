@@ -1,8 +1,11 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
+  <link rel="icon" type="image/png" href="favicon.png">
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <!-- 微信/ QQ 抓取缩略图 -->
+  <meta itemprop="image" content="share-icon.png" />
   <title>我要下班！I WANT TO GET OFF WORK!</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <style>
@@ -1332,6 +1335,9 @@
   </style>
 </head>
 <body>
+  <div style="display:none;">
+    <img src="share-icon.png" alt="我要下班" />
+  </div>
   <div id="app-shell">
     <canvas id="game-canvas"></canvas>
     <div id="halftone-overlay"></div>
