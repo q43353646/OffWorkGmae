@@ -499,13 +499,20 @@ const Xiaohe3D = (function () {
     return Array.isArray(CONFIG.models[charId]) && CONFIG.models[charId].length > 0;
   }
 
-  function preloadOne(charId, notifyFn) {
-    if (!hasModel(charId)) return;
+  // 1. 在 preloadOne 的加载成功回调里，新增一个可选的 onDone 参数
+  function preloadOne(charId, notifyFn, onDone) {
+    if (!hasModel(charId)) {
+      if (typeof onDone === 'function') onDone();
+      return;
+    }
     if (!loadStates[charId]) {
       loadStates[charId] = { started: false, failed: false, loading: false };
     }
     const state = loadStates[charId];
-    if (cachedTemplates[charId] || state.loading) return;
+    if (cachedTemplates[charId] || state.loading) {
+      if (typeof onDone === 'function') onDone();
+      return;
+    }
 
     state.started = true;
     state.failed = false;
@@ -516,14 +523,15 @@ const Xiaohe3D = (function () {
     let retryCount = 0;
     const MAX_RETRY = 2;
 
+    const finish = () => {
+      if (typeof onDone === 'function') onDone();
+    };
+
     const tryNext = () => {
       if (pathIdx >= paths.length) {
         state.loading = false;
         state.failed = true;
-        console.warn(`[Xiaohe3D:${charId}] 加载失败，保留原版建模（下次切换角色会自动重试）。`);
-        if (location.protocol === 'file:' && typeof notifyFn === 'function') {
-          notifyFn('请通过本地服务器打开以加载3D模型');
-        }
+        finish();
         return;
       }
 
@@ -547,6 +555,7 @@ const Xiaohe3D = (function () {
           activeWrappers.forEach((w) => {
             if (w._charId === charId) w._mount3DModel();
           });
+          finish();
         },
         undefined,
         (err) => {
@@ -566,13 +575,21 @@ const Xiaohe3D = (function () {
     tryNext();
   }
 
-  // 启动时只预加载当前选中的角色，避免手机端并发抢带宽
+  // 2. 替换原来的 preload：先下当前角色，完成后间隔 600ms 串行静默拉取其余角色
   function preload(notifyFn, charId) {
     const targetId =
       charId ||
       (typeof saveData !== 'undefined' && saveData.selectedChar) ||
       'xiaohe';
-    preloadOne(targetId, notifyFn);
+
+    const restIds = Object.keys(CONFIG.models).filter((id) => id !== targetId);
+    const loadNextIdle = () => {
+      if (!restIds.length) return;
+      const nextId = restIds.shift();
+      setTimeout(() => preloadOne(nextId, null, loadNextIdle), 600);
+    };
+
+    preloadOne(targetId, notifyFn, loadNextIdle);
   }
 
   function wrapCharacter(fallbackChar, charId = 'xiaohe') {
