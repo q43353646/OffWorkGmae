@@ -331,6 +331,14 @@ function wrapCharacterAPI(base, limbs) {
 }
 
 function buildPlayableCharacter(charId) {
+  const fallback = _buildPlayableFallback(charId);
+  if (typeof Xiaohe3D !== 'undefined' && Xiaohe3D.hasModel && Xiaohe3D.hasModel(charId)) {
+    return Xiaohe3D.wrapCharacter(fallback, charId);
+  }
+  return fallback;
+}
+
+function _buildPlayableFallback(charId) {
   if (charId === 'xiaohe') {
     const base = createChibiBase();
     const brownHair = toonMat(0x4b2c20);
@@ -387,8 +395,7 @@ function buildPlayableCharacter(charId) {
     });
 
     const limbs = attachStandardLimbs(base.bodyPivot, base.skinMat, greenJacket, greenJacket, shoeDark, false);
-    const fallback = wrapCharacterAPI(base, limbs);
-    return Xiaohe3D.wrapCharacter(fallback);
+    return wrapCharacterAPI(base, limbs);
   }
 
   if (charId === 'yangyu') {

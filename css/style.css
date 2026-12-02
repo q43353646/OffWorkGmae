@@ -51,6 +51,7 @@ html, body {
 
 /* 复古美漫印刷网点遮罩 */
 #halftone-overlay {
+  display: none;
   position: absolute;
   inset: 0;
   pointer-events: none;

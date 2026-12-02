@@ -9,7 +9,8 @@ const CHARACTERS = [
     mechTag: '加速并撞飞所有障碍物',
     desc: '【拒绝加班】准点下班捍卫者！发动后大幅提速并进入无敌狂暴状态，直接撞飞前方一切障碍物与拦路同事。',
     duration: 6.0,
-    shout: '拒绝加班！冲啊！'
+    shout: '拒绝加班！冲啊！',
+    modelPath:'./final/xiaohe.glb'
   },
   {
     id: 'yangyu',
@@ -18,7 +19,8 @@ const CHARACTERS = [
     mechTag: '穿墙隐身 + 全车道磁铁吸金币',
     desc: '【偷偷摸鱼】端着冰美式悄无声息溜走！进入带薪隐身状态直接穿透所有障碍物，同时开启全车道强力磁铁自动吸取金币。',
     duration: 6.5,
-    shout: '偷偷摸鱼~看不见我！'
+    shout: '偷偷摸鱼~看不见我！',
+    modelPath:'./final/yangyu.glb'
   },
   {
     id: 'xiaojiao',
@@ -27,7 +29,8 @@ const CHARACTERS = [
     mechTag: '离地悬浮自动巡航，彻底解放双手',
     desc: '【我开摆了】彻底躺平，爱咋咋地！角色大字型离地悬浮高空自动巡航，无视一切地面与半空障碍并自动追逐金币，落地附带无敌保护。',
     duration: 6.5,
-    shout: '我开摆了！Zzz...'
+    shout: '我开摆了！Zzz...',
+    modelPath:'./final/xiaojiao.glb'
   },
   {
     id: 'xinyue',
@@ -36,7 +39,8 @@ const CHARACTERS = [
     mechTag: '障碍物全变双倍金币，爆发刷分',
     desc: '【感恩戴德】用职场正能量感化一切困难！瞬间将场上已有及后续出现的障碍物全部转化为双倍金币，技能期间金币收益翻倍！',
     duration: 6.0,
-    shout: '感恩戴德！全变金币！'
+    shout: '感恩戴德！全变金币！',
+    modelPath:'./final/xinyue.glb'
   },
   {
     id: 'wenwen',
@@ -45,7 +49,8 @@ const CHARACTERS = [
     mechTag: '长效护盾 + 撞障不减速反加分',
     desc: '【任劳任怨】超强执行力打工人！生成长效旋转文件咖啡护盾，撞到障碍物不仅不减速，还能直接解决障碍并额外奖励金币与加分。',
     duration: 8.5,
-    shout: '好的收到！马上解决！'
+    shout: '好的收到！马上解决！',
+    modelPath:'./final/wenwen.glb'
   }
 ];
 

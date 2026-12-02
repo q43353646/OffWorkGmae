@@ -1,31 +1,59 @@
 /* ==========================================================================
-   小贺 3D 模型加载与程序化骨骼动画控制引擎
+   多角色 3D 模型加载与程序化骨骼动画控制引擎（兼容 Xiaohe3D 接口）
    ========================================================================== */
 const Xiaohe3D = (function () {
   const CONFIG = {
-    modelPaths: [
-      './final/xiaohe.glb',
-      './xiaohe.glb',
-      './final/final.glb',
-      './final/final.fbx'
-    ],
+    // 在这里登记所有拥有外部 GLB/FBX 模型的角色（按角色 id 对应）
+    models: {
+      xiaohe: [
+        './final/xiaohe.glb',
+        './xiaohe.glb'
+      ],
+      xinyue: [
+        './final/xinyue.glb',
+        './xinyue.glb'
+      ],
+      yangyu: [
+        './final/yangyu.glb',
+        './yangyu.glb'
+      ],
+      xiaojiao: [
+        './final/xiaojiao.glb',
+        './xiaojiao.glb'
+      ],
+      wenwen: [
+        './final/wenwen.glb',
+        './wenwen.glb'
+      ]
+      // 后续新增角色直接按同样格式加一行即可，例如：
+      // yangyu: ['./final/yangyu.glb'],
+    },
     fbmFallbackDir: './final/final.fbm/',
-    fallbackDiffuse: './final/final.fbm/Material_002_Diffuse.png',
+    fallbackDiffuse: '',   // GLB 已内置贴图，留空避免旧 FBX 路径 404
     targetHeight: 1.55,
-    facingOffsetX: 0,      // Blender 导出 GLB 已勾选 +Y 向上，这里改回 0
-    facingOffsetY: 0,      // 如果加载后背对镜头，再改为 Math.PI
-    armRestSpread: 0.24
+    facingOffsetX: 0,      // Blender 导出 GLB 已勾选 +Y 向上
+    facingOffsetY: 0,      // 如果某模型加载后背对镜头，可改为 Math.PI
+    armRestSpread: 0.24,
+    targetHeight: 1.55,
+    scaleOverrides: {
+      xiaohe: 1.1,
+      xinyue: 1.0, // 如果归一化后还想微调大小，直接改这个倍率，比如 0.95
+      yangyu: 0.92,
+      xiaojiao: 0.98,
+      wenwen: 1
+    },
   };
 
-  let cachedTemplate = null;
-  let loadStarted = false;
-  let loadFailed = false;
+  // 按角色 ID 分桶缓存模板与加载状态
+  const cachedTemplates = {};   // { xiaohe: THREE.Group, xinyue: THREE.Group }
+  const loadStates = {};        // { xiaohe: { started, failed }, ... }
   const activeWrappers = new Set();
 
   class XiaoheRigController {
-    constructor(modelPivot, modelRoot) {
+    constructor(modelPivot, modelRoot, charId = 'xiaohe') {
       this.modelPivot = modelPivot;
       this.modelRoot = modelRoot;
+      this.charId = charId;
       this.bones = {};
       this.rest = {};
       this.armDownQ = { L: new THREE.Quaternion(), R: new THREE.Quaternion() };
@@ -95,7 +123,7 @@ const Xiaohe3D = (function () {
       this._calibrateArmRestPose('R', 'upperArmR', 'forearmR');
 
       console.log(
-        '[Xiaohe3D] 骨骼映射结果:',
+        `[Xiaohe3D:${this.charId}] 骨骼映射结果:`,
         Object.fromEntries(Object.entries(this.bones).map(([k, v]) => [k, v ? v.name : null]))
       );
     }
@@ -244,16 +272,15 @@ const Xiaohe3D = (function () {
         pivot.scale.set(1, 1, 1);
         pivot.rotation.set(0, 0, 0);
         pivot.position.y = jumpWave * 0.24;
-      
+
         this._applyBoneCharEuler('spine', -0.05, 0, 0, blend);
         this._applyBoneCharEuler('head', -0.06, 0, wave * 0.06, blend);
-      
-        // 保持外展防穿模与向上折肘，同时调整扭转轴让手心朝前
+
         this._applyBoneCharEuler('upperArmL', 0.5, +sL * 0.5, sL * (1.15 + wave * 0.08), blend, baseL);
         this._applyBoneCharEuler('upperArmR', 0.5, +sR * 0.5, sR * (1.15 - wave * 0.08), blend, baseR);
         this._applyBoneCharEuler('forearmL', -1.5, 0, sL * (0.75 + wave * 0.12), blend);
         this._applyBoneCharEuler('forearmR', -1.5, 0, sR * (0.75 - wave * 0.12), blend);
-      
+
         this._applyBoneCharEuler('thighL', -jumpWave * 0.22, 0, sL * 0.22, blend);
         this._applyBoneCharEuler('thighR', -jumpWave * 0.22, 0, sR * 0.22, blend);
         this._applyBoneCharEuler('calfL', jumpWave * 0.38, 0, 0, blend);
@@ -308,7 +335,54 @@ const Xiaohe3D = (function () {
     }
   }
 
-  function normalizeLoadedModel(rawModel) {
+  function computeSkinnedBox3(root) {
+    root.updateMatrixWorld(true);
+    const box = new THREE.Box3();
+    const v = new THREE.Vector3();
+
+    root.traverse((child) => {
+      if (!child.isMesh || !child.geometry || !child.geometry.attributes.position) return;
+      const pos = child.geometry.attributes.position;
+      const isSkinned = child.isSkinnedMesh && child.skeleton && typeof child.boneTransform === 'function';
+      if (isSkinned) child.skeleton.update();
+
+      // 每隔 2 个顶点采样一次即可精准算出真实渲染尺寸，兼顾加载速度
+      const step = pos.count > 3000 ? 2 : 1;
+      for (let i = 0; i < pos.count; i += step) {
+        v.fromBufferAttribute(pos, i);
+        if (isSkinned) child.boneTransform(i, v);
+        v.applyMatrix4(child.matrixWorld);
+        box.expandByPoint(v);
+      }
+    });
+
+    return box.isEmpty() ? new THREE.Box3().setFromObject(root) : box;
+  }
+
+  function computeSkinnedBox3(root) {
+    root.updateMatrixWorld(true);
+    const box = new THREE.Box3();
+    const v = new THREE.Vector3();
+
+    root.traverse((child) => {
+      if (!child.isMesh || !child.geometry || !child.geometry.attributes.position) return;
+      const pos = child.geometry.attributes.position;
+      const isSkinned = child.isSkinnedMesh && child.skeleton && typeof child.boneTransform === 'function';
+      if (isSkinned) child.skeleton.update();
+
+      const step = pos.count > 3000 ? 2 : 1;
+      for (let i = 0; i < pos.count; i += step) {
+        v.fromBufferAttribute(pos, i);
+        if (isSkinned) child.boneTransform(i, v);
+        v.applyMatrix4(child.matrixWorld);
+        box.expandByPoint(v);
+      }
+    });
+
+    return box.isEmpty() ? new THREE.Box3().setFromObject(root) : box;
+  }
+
+  function normalizeLoadedModel(rawModel, charId) {
     const wrapper = new THREE.Group();
     const orientGroup = new THREE.Group();
     orientGroup.rotation.order = 'YXZ';
@@ -370,15 +444,17 @@ const Xiaohe3D = (function () {
       });
     }
 
+    // 用真实蒙皮顶点计算包围盒，彻底解决 Armature 缩放导致的巨人/偏小问题
     wrapper.updateMatrixWorld(true);
-    const box = new THREE.Box3().setFromObject(orientGroup);
+    const box = computeSkinnedBox3(orientGroup);
     const size = new THREE.Vector3();
     box.getSize(size);
-    const scale = size.y > 0.001 ? CONFIG.targetHeight / size.y : 0.014;
+    const extraScale = (CONFIG.scaleOverrides && CONFIG.scaleOverrides[charId]) || 1.0;
+    const scale = (size.y > 0.001 ? CONFIG.targetHeight / size.y : 0.014) * extraScale;
     orientGroup.scale.multiplyScalar(scale);
 
     wrapper.updateMatrixWorld(true);
-    const scaledBox = new THREE.Box3().setFromObject(orientGroup);
+    const scaledBox = computeSkinnedBox3(orientGroup);
     const center = new THREE.Vector3();
     scaledBox.getCenter(center);
 
@@ -386,7 +462,7 @@ const Xiaohe3D = (function () {
     orientGroup.position.y -= scaledBox.min.y;
     orientGroup.position.z -= center.z;
 
-    console.log('[Xiaohe3D] 扶正并归一化完成，包围盒尺寸:', {
+    console.log(`[Xiaohe3D:${charId}] 扶正并归一化完成，包围盒尺寸:`, {
       w: +(scaledBox.max.x - scaledBox.min.x).toFixed(2),
       h: +(scaledBox.max.y - scaledBox.min.y).toFixed(2),
       d: +(scaledBox.max.z - scaledBox.min.z).toFixed(2)
@@ -424,22 +500,33 @@ const Xiaohe3D = (function () {
     return loader;
   }
 
-  function preload(notifyFn) {
-    if (loadStarted) return;
-    loadStarted = true;
+  function hasModel(charId) {
+    return Array.isArray(CONFIG.models[charId]) && CONFIG.models[charId].length > 0;
+  }
 
+  function preloadOne(charId, notifyFn) {
+    if (!hasModel(charId)) return;
+    if (!loadStates[charId]) {
+      loadStates[charId] = { started: false, failed: false };
+    }
+    const state = loadStates[charId];
+    if (state.started) return;
+    state.started = true;
+
+    const paths = CONFIG.models[charId];
     let pathIdx = 0;
+
     const tryNext = () => {
-      if (pathIdx >= CONFIG.modelPaths.length) {
-        loadFailed = true;
-        console.warn('[Xiaohe3D] 未能加载外部 3D 模型，已自动保留原版小贺。');
+      if (pathIdx >= paths.length) {
+        state.failed = true;
+        console.warn(`[Xiaohe3D:${charId}] 未能加载外部 3D 模型，已自动保留原版建模。`);
         if (location.protocol === 'file:' && typeof notifyFn === 'function') {
           notifyFn('请通过本地服务器打开以加载3D模型');
         }
         return;
       }
 
-      const url = CONFIG.modelPaths[pathIdx++];
+      const url = paths[pathIdx++];
       const isFbx = /\.fbx$/i.test(url);
       if (isFbx && !THREE.FBXLoader) return tryNext();
       if (!isFbx && !THREE.GLTFLoader) return tryNext();
@@ -449,34 +536,52 @@ const Xiaohe3D = (function () {
         url,
         (asset) => {
           const raw = isFbx ? asset : asset.scene;
-          cachedTemplate = normalizeLoadedModel(raw);
-          console.log('[Xiaohe3D] 3D 模型加载成功:', url);
-          activeWrappers.forEach((w) => w._mount3DModel());
+          cachedTemplates[charId] = normalizeLoadedModel(raw, charId);
+          console.log(`[Xiaohe3D:${charId}] 3D 模型加载成功:`, url);
+          activeWrappers.forEach((w) => {
+            if (w._charId === charId) w._mount3DModel();
+          });
         },
         undefined,
-        () => tryNext()
+        (err) => {
+            console.error(`[Xiaohe3D:${charId}] 加载或解析失败:`, url, err);
+            tryNext();
+}
       );
     };
 
     tryNext();
   }
 
-  function wrapCharacter(fallbackChar) {
+  // 不传 charId 时默认预加载 CONFIG.models 中的全部角色
+  function preload(notifyFn, charId) {
+    if (charId) {
+      preloadOne(charId, notifyFn);
+      return;
+    }
+    Object.keys(CONFIG.models).forEach((id) => preloadOne(id, notifyFn));
+  }
+
+  function wrapCharacter(fallbackChar, charId = 'xiaohe') {
+    if (!hasModel(charId)) return fallbackChar;
+
     const modelPivot = new THREE.Group();
     fallbackChar.root.add(modelPivot);
 
     const wrapper = {
       root: fallbackChar.root,
       parts: fallbackChar.parts,
+      _charId: charId,
       _mounted: false,
       _rig: null,
       _modelPivot: modelPivot,
 
       _mount3DModel() {
-        if (this._mounted || !cachedTemplate) return;
+        const template = cachedTemplates[charId];
+        if (this._mounted || !template) return;
         const cloned = THREE.SkeletonUtils
-          ? THREE.SkeletonUtils.clone(cachedTemplate)
-          : cachedTemplate.clone(true);
+          ? THREE.SkeletonUtils.clone(template)
+          : template.clone(true);
 
         cloned.traverse((obj) => {
           if (!obj.isMesh || !obj.material) return;
@@ -489,7 +594,7 @@ const Xiaohe3D = (function () {
         modelPivot.add(cloned);
         fallbackChar.parts.bodyPivot.visible = false;
         this.parts = Object.assign({}, fallbackChar.parts, { bodyPivot: modelPivot });
-        this._rig = new XiaoheRigController(modelPivot, cloned);
+        this._rig = new XiaoheRigController(modelPivot, cloned, charId);
         this._mounted = true;
       },
 
@@ -503,12 +608,44 @@ const Xiaohe3D = (function () {
           return;
         }
         modelPivot.traverse((obj) => {
-          if (!obj.isMesh || !obj.material) return;
+          if (!obj.isMesh || !obj.material || obj.userData._isGhostDepthPass) return;
+
+          // 首次隐身时创建同步深度预写入网格，遮挡自身内部与脸部
+          if (isGhost && !obj.userData._ghostDepthMesh) {
+            const depthMat = new THREE.MeshBasicMaterial({
+              colorWrite: false,
+              depthWrite: true,
+              side: THREE.FrontSide,
+              skinning: !!obj.isSkinnedMesh
+            });
+            const depthMesh = obj.isSkinnedMesh
+              ? new THREE.SkinnedMesh(obj.geometry, depthMat)
+              : new THREE.Mesh(obj.geometry, depthMat);
+            if (obj.isSkinnedMesh && obj.skeleton) {
+              depthMesh.bind(obj.skeleton, obj.bindMatrix);
+            }
+            depthMesh.position.copy(obj.position);
+            depthMesh.quaternion.copy(obj.quaternion);
+            depthMesh.scale.copy(obj.scale);
+            depthMesh.frustumCulled = false;
+            depthMesh.renderOrder = 1;
+            depthMesh.userData._isGhostDepthPass = true;
+            if (obj.parent) obj.parent.add(depthMesh);
+            obj.userData._ghostDepthMesh = depthMesh;
+          }
+
+          if (obj.userData._ghostDepthMesh) {
+            obj.userData._ghostDepthMesh.visible = isGhost;
+          }
+
+          obj.renderOrder = isGhost ? 2 : 0;
           const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
           mats.forEach((m) => {
             if (!m) return;
             m.transparent = isGhost;
             m.opacity = isGhost ? 0.42 : 1.0;
+            m.depthWrite = !isGhost;
+            if (isGhost) m.side = THREE.FrontSide;
             m.needsUpdate = true;
           });
         });
@@ -528,13 +665,14 @@ const Xiaohe3D = (function () {
     });
     activeWrappers.add(wrapper);
 
-    if (cachedTemplate) {
+    const state = loadStates[charId];
+    if (cachedTemplates[charId]) {
       wrapper._mount3DModel();
-    } else if (!loadStarted && !loadFailed) {
-      preload();
+    } else if (!state || (!state.started && !state.failed)) {
+      preloadOne(charId);
     }
     return wrapper;
   }
 
-  return { config: CONFIG, preload, wrapCharacter };
+  return { config: CONFIG, hasModel, preload, wrapCharacter };
 })();
