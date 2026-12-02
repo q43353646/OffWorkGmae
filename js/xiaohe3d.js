@@ -6,24 +6,19 @@ const Xiaohe3D = (function () {
     // 在这里登记所有拥有外部 GLB/FBX 模型的角色（按角色 id 对应）
     models: {
       xiaohe: [
-        './final/xiaohe.glb',
-        './xiaohe.glb'
+        './final/xiaohe.glb'
       ],
       xinyue: [
-        './final/xinyue.glb',
-        './xinyue.glb'
+        './final/xinyue.glb'
       ],
       yangyu: [
-        './final/yangyu.glb',
-        './yangyu.glb'
+        './final/yangyu.glb'
       ],
       xiaojiao: [
-        './final/xiaojiao.glb',
-        './xiaojiao.glb'
+        './final/xiaojiao.glb'
       ],
       wenwen: [
-        './final/wenwen.glb',
-        './wenwen.glb'
+        './final/wenwen.glb'
       ]
       // 后续新增角色直接按同样格式加一行即可，例如：
       // yangyu: ['./final/yangyu.glb'],
@@ -507,29 +502,38 @@ const Xiaohe3D = (function () {
   function preloadOne(charId, notifyFn) {
     if (!hasModel(charId)) return;
     if (!loadStates[charId]) {
-      loadStates[charId] = { started: false, failed: false };
+      loadStates[charId] = { started: false, failed: false, loading: false };
     }
     const state = loadStates[charId];
-    if (state.started) return;
+    if (cachedTemplates[charId] || state.loading) return;
+
     state.started = true;
+    state.failed = false;
+    state.loading = true;
 
     const paths = CONFIG.models[charId];
     let pathIdx = 0;
+    let retryCount = 0;
+    const MAX_RETRY = 2;
 
     const tryNext = () => {
       if (pathIdx >= paths.length) {
+        state.loading = false;
         state.failed = true;
-        console.warn(`[Xiaohe3D:${charId}] 未能加载外部 3D 模型，已自动保留原版建模。`);
+        console.warn(`[Xiaohe3D:${charId}] 加载失败，保留原版建模（下次切换角色会自动重试）。`);
         if (location.protocol === 'file:' && typeof notifyFn === 'function') {
           notifyFn('请通过本地服务器打开以加载3D模型');
         }
         return;
       }
 
-      const url = paths[pathIdx++];
+      const url = paths[pathIdx];
       const isFbx = /\.fbx$/i.test(url);
-      if (isFbx && !THREE.FBXLoader) return tryNext();
-      if (!isFbx && !THREE.GLTFLoader) return tryNext();
+      if ((isFbx && !THREE.FBXLoader) || (!isFbx && !THREE.GLTFLoader)) {
+        pathIdx++;
+        retryCount = 0;
+        return tryNext();
+      }
 
       const loader = createManagedLoader(isFbx);
       loader.load(
@@ -537,6 +541,8 @@ const Xiaohe3D = (function () {
         (asset) => {
           const raw = isFbx ? asset : asset.scene;
           cachedTemplates[charId] = normalizeLoadedModel(raw, charId);
+          state.loading = false;
+          state.failed = false;
           console.log(`[Xiaohe3D:${charId}] 3D 模型加载成功:`, url);
           activeWrappers.forEach((w) => {
             if (w._charId === charId) w._mount3DModel();
@@ -544,22 +550,29 @@ const Xiaohe3D = (function () {
         },
         undefined,
         (err) => {
-            console.error(`[Xiaohe3D:${charId}] 加载或解析失败:`, url, err);
+          console.warn(`[Xiaohe3D:${charId}] 加载异常(${retryCount + 1}/${MAX_RETRY + 1}):`, url, err);
+          if (retryCount < MAX_RETRY) {
+            retryCount++;
+            setTimeout(tryNext, 1200);
+          } else {
+            pathIdx++;
+            retryCount = 0;
             tryNext();
-}
+          }
+        }
       );
     };
 
     tryNext();
   }
 
-  // 不传 charId 时默认预加载 CONFIG.models 中的全部角色
+  // 启动时只预加载当前选中的角色，避免手机端并发抢带宽
   function preload(notifyFn, charId) {
-    if (charId) {
-      preloadOne(charId, notifyFn);
-      return;
-    }
-    Object.keys(CONFIG.models).forEach((id) => preloadOne(id, notifyFn));
+    const targetId =
+      charId ||
+      (typeof saveData !== 'undefined' && saveData.selectedChar) ||
+      'xiaohe';
+    preloadOne(targetId, notifyFn);
   }
 
   function wrapCharacter(fallbackChar, charId = 'xiaohe') {
@@ -668,7 +681,7 @@ const Xiaohe3D = (function () {
     const state = loadStates[charId];
     if (cachedTemplates[charId]) {
       wrapper._mount3DModel();
-    } else if (!state || (!state.started && !state.failed)) {
+    } else if (!state || !state.loading) {
       preloadOne(charId);
     }
     return wrapper;
