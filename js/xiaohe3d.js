@@ -489,7 +489,7 @@ const Xiaohe3D = (function () {
     const loader = new THREE.GLTFLoader(manager);
     if (THREE.DRACOLoader) {
       const dracoLoader = new THREE.DRACOLoader();
-      dracoLoader.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/libs/draco/gltf/');
+      dracoLoader.setDecoderPath('./libs/draco/');;
       loader.setDRACOLoader(dracoLoader);
     }
     return loader;
