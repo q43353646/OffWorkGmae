@@ -233,7 +233,7 @@ function createChibiBase(faceOpts = {}) {
   shadowDisc.position.y = 0.01;
   root.add(shadowDisc);
 
-  return { root, bodyPivot, headGroup, skinMat, faceMat, textures, headR };
+  return { root, bodyPivot, headGroup, skinMat, faceMat, textures, headR, shadowDisc };
 }
 
 function createClosedHairVolume(hairMat, backDrop = 0.14) {
@@ -308,6 +308,7 @@ function wrapCharacterAPI(base, limbs) {
     parts: {
       bodyPivot: base.bodyPivot,
       headGroup: base.headGroup,
+      shadowDisc: base.shadowDisc,
       armL: limbs.armL,
       armR: limbs.armR,
       legL: limbs.legL,
@@ -321,7 +322,7 @@ function wrapCharacterAPI(base, limbs) {
     },
     setGhost(isGhost) {
       base.root.traverse((obj) => {
-        if (obj.isMesh && obj.material && obj.material !== outlineBlackMat && obj.material !== base.faceMat) {
+        if (obj.isMesh && obj.material && obj !== base.shadowDisc && obj.material !== outlineBlackMat && obj.material !== base.faceMat) {
           obj.material.transparent = isGhost;
           obj.material.opacity = isGhost ? 0.42 : 1.0;
         }
@@ -571,6 +572,14 @@ function _buildPlayableFallback(charId) {
 }
 
 function buildNpcCharacter(npcId) {
+  const fallback = _buildNpcFallback(npcId);
+  if (typeof Xiaohe3D !== 'undefined' && Xiaohe3D.hasModel && Xiaohe3D.hasModel(npcId)) {
+    return Xiaohe3D.wrapCharacter(fallback, npcId);
+  }
+  return fallback;
+}
+
+function _buildNpcFallback(npcId) {
   const blackMat = toonMat(0x1e1b22);
 
   if (npcId === 'najie') {

@@ -47,6 +47,15 @@ html, body {
   display: block;
   width: 100%;
   height: 100%;
+  touch-action: none;
+}
+
+#game-canvas.rotatable {
+  cursor: grab;
+}
+
+#game-canvas.rotatable.dragging {
+  cursor: grabbing;
 }
 
 /* 复古美漫印刷网点遮罩 */
@@ -553,6 +562,62 @@ html, body {
 }
 
 #char-select-ui.show { display: flex; }
+
+/* 角色头顶 360° 旋转提示标识（欧美漫画风纯图标） */
+.char-rotate-badge {
+  position: absolute;
+  top: clamp(54px, 7.6%, 68px);
+  left: 50%;
+  transform: translateX(-50%) rotate(-2deg);
+  z-index: 33;
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 10px;
+  background: linear-gradient(180deg, #fff9db 0%, #ffe066 65%, #fcc419 100%);
+  border: 3px solid #1a1a1a;
+  border-radius: 999px;
+  box-shadow: 3.5px 3.5px 0 #1a1a1a;
+  opacity: 1;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+  animation: comicRotateBadgeFloat 2.4s ease-in-out infinite;
+}
+
+.char-rotate-badge.hidden {
+  opacity: 0;
+  animation: none;
+  transform: translateX(-50%) scale(0.82) rotate(-2deg);
+}
+
+.char-rotate-badge::after {
+  content: '';
+  position: absolute;
+  bottom: -7px;
+  left: 50%;
+  width: 9px;
+  height: 9px;
+  background: #fcc419;
+  border-right: 3px solid #1a1a1a;
+  border-bottom: 3px solid #1a1a1a;
+  transform: translateX(-50%) rotate(45deg);
+}
+
+.rotate-360-icon {
+  width: 44px;
+  height: 26px;
+  flex-shrink: 0;
+  display: block;
+}
+
+@keyframes comicRotateBadgeFloat {
+  0%, 100% {
+    transform: translateX(-50%) translateY(0) rotate(-2deg);
+  }
+  50% {
+    transform: translateX(-50%) translateY(-3px) rotate(-1deg);
+  }
+}
 
 .char-bottom-panel {
   pointer-events: auto;

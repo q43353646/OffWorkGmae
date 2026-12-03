@@ -263,8 +263,10 @@ function updateCutscene(dt, nowSec) {
     }
   }
 
-  npcObj.parts.bodyPivot.position.y = Math.abs(Math.sin(nowSec * 4.5)) * 0.05;
-  npcObj.parts.armR.rotation.x = -0.6 + Math.sin(nowSec * 8) * 0.25;
+  if (!npcObj.updateAnim || !npcObj.updateAnim('npc_cutscene', dt, nowSec)) {
+    npcObj.parts.bodyPivot.position.y = Math.abs(Math.sin(nowSec * 4.5)) * 0.05;
+    npcObj.parts.armR.rotation.x = -0.6 + Math.sin(nowSec * 8) * 0.25;
+  }
   if (!playerObj.updateAnim || !playerObj.updateAnim('cutscene', dt, nowSec)) {
     playerObj.parts.bodyPivot.position.y = Math.abs(Math.sin(nowSec * 3.5 + 1)) * 0.04;
   }
@@ -280,12 +282,14 @@ function updateCameraTransition(dt) {
   camera.position.set(0, 1.05 + (3.55 - 1.05) * ease, 4.45 + (6.5 - 4.45) * ease);
   camera.lookAt(0, 0.62 + (1.0 - 0.62) * ease, -6 * ease);
 
+  const nowSec = performance.now() * 0.001;
   playerObj.root.position.set(0.76 * (1 - ease), 0, 0);
   playerObj.root.rotation.set(0, -0.18 + (Math.PI + 0.18) * ease, 0);
-  if (playerObj.updateAnim) playerObj.updateAnim('cutscene', dt, performance.now() * 0.001);
+  if (playerObj.updateAnim) playerObj.updateAnim('cutscene', dt, nowSec);
 
   npcObj.root.position.set(-0.76 * (1 - ease), 0, 12.0 * ease);
   npcObj.root.rotation.set(0, 0.20 + (Math.PI - 0.20) * ease, 0);
+  if (npcObj.updateAnim) npcObj.updateAnim('npc_cutscene', dt, nowSec);
 
   if (t >= 1) {
     startRunningPhase();
@@ -448,6 +452,7 @@ function activateSkill() {
     document.getElementById('speed-lines').classList.add('active');
     state.isGrounded = false;
     state.velY = 0;
+    state.slideTimer = 0;
   } else if (charCfg.id === 'xinyue') {
     convertAllObstaclesToCoins();
     showComicPopup('障碍全变双倍金币！');
@@ -466,6 +471,7 @@ function endSkill() {
   playerObj.setGhost(false);
   playerObj.setMood('determined');
   playerObj.parts.bodyPivot.rotation.set(0, 0, 0);
+  playerObj.parts.bodyPivot.position.set(0, 0, 0);
 
   if (charId === 'xiaojiao') {
     state.postSkillInvuln = 1.2;
@@ -524,12 +530,14 @@ function updateBossChase(dt, nowSec) {
   state.bossX += (state.playerX - state.bossX) * Math.min(1, dt * 6.0);
 
   npcObj.root.position.set(state.bossX, 0, state.bossZ);
-  const stride = nowSec * 14;
-  npcObj.parts.bodyPivot.position.y = Math.abs(Math.sin(stride)) * 0.10;
-  npcObj.parts.legL.rotation.x = Math.sin(stride) * 0.75;
-  npcObj.parts.legR.rotation.x = -Math.sin(stride) * 0.75;
-  npcObj.parts.armL.rotation.x = -Math.sin(stride) * 0.65;
-  npcObj.parts.armR.rotation.x = Math.sin(stride) * 0.65 - 0.35;
+  if (!npcObj.updateAnim || !npcObj.updateAnim('npc_chase', dt, nowSec, { speed: state.curSpeed })) {
+    const stride = nowSec * 14;
+    npcObj.parts.bodyPivot.position.y = Math.abs(Math.sin(stride)) * 0.10;
+    npcObj.parts.legL.rotation.x = Math.sin(stride) * 0.75;
+    npcObj.parts.legR.rotation.x = -Math.sin(stride) * 0.75;
+    npcObj.parts.armL.rotation.x = -Math.sin(stride) * 0.65;
+    npcObj.parts.armR.rotation.x = Math.sin(stride) * 0.65 - 0.35;
+  }
 }
 
 function updateEndlessZones() {
@@ -662,20 +670,31 @@ function updateRunning(dt, nowSec) {
     }
   }
 
-  playerObj.root.position.set(state.playerX, state.playerY + (state.isGrounded ? laneHopY : 0), 0);
+  const playerRootY = state.playerY + (state.isGrounded ? laneHopY : 0);
+  playerObj.root.position.set(state.playerX, playerRootY, 0);
   const p = playerObj.parts;
+  if (p.shadowDisc) {
+    p.shadowDisc.position.y = 0.01 - playerRootY;
+    const shadowScale = isXiaojiaoSkill
+      ? 1.15
+      : Math.max(0.55, 1 - playerRootY * 0.16);
+    p.shadowDisc.scale.set(shadowScale, isXiaojiaoSkill ? 1.55 : shadowScale, 1);
+    p.shadowDisc.material.opacity = Math.max(0.10, 0.26 - playerRootY * 0.045);
+  }
 
-  const xiaoheAnimState = state.slideTimer > 0 && state.isGrounded
-    ? 'slide'
-    : (!state.isGrounded ? 'jump' : 'run');
+  const charAnimState = isXiaojiaoSkill
+    ? 'layflat'
+    : (state.slideTimer > 0 && state.isGrounded
+      ? 'slide'
+      : (!state.isGrounded ? 'jump' : 'run'));
 
-  if (playerObj.updateAnim && playerObj.updateAnim(xiaoheAnimState, dt, nowSec, {
+  if (playerObj.updateAnim && playerObj.updateAnim(charAnimState, dt, nowSec, {
     speed: state.curSpeed,
     velY: state.velY,
     dx,
     isSkill: isXiaoheSkill
   })) {
-    // 已由 3D 骨骼动画控制器驱动小贺动作
+    // 已由 3D 骨骼动画控制器驱动角色动作
   } else if (isXiaojiaoSkill) {
     p.bodyPivot.rotation.set(-Math.PI * 0.48, 0, Math.sin(nowSec * 5) * 0.12);
     p.bodyPivot.scale.set(1, 1, 1);

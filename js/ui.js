@@ -187,7 +187,127 @@ function triggerOvertimeFail() {
   document.getElementById('overtime-fail-ui').classList.add('show');
 }
 
+const charSwitchState = {
+  exiting: [],
+  entering: null,
+  idleElapsed: 0
+};
+
+const showcaseDrag = {
+  active: false,
+  pointerId: null,
+  lastX: 0,
+  lastTime: 0,
+  yaw: 0,
+  vel: 0
+};
+
+function isShowcasePhase() {
+  return state.phase === 'menu' || state.phase === 'char_select' || state.phase === 'npc_codex';
+}
+
+function setCharRotateBadgeVisible(visible) {
+  const el = document.getElementById('char-rotate-badge');
+  if (!el) return;
+  el.classList.toggle('hidden', !visible);
+}
+
+function resetShowcaseDrag() {
+  showcaseDrag.active = false;
+  showcaseDrag.pointerId = null;
+  showcaseDrag.yaw = 0;
+  showcaseDrag.vel = 0;
+  const canvas = document.getElementById('game-canvas');
+  if (canvas) canvas.classList.remove('dragging');
+}
+
+function getShowcaseOffscreenX() {
+  const aspect = (camera && camera.aspect) ? camera.aspect : (9 / 16);
+  const halfH = Math.tan(THREE.MathUtils.degToRad((camera ? camera.fov : 46) * 0.5)) * 4.6;
+  return Math.max(2.35, halfH * aspect + 1.05);
+}
+
+function clearCharSwitchTransition() {
+  while (charSwitchState.exiting.length) {
+    const item = charSwitchState.exiting.pop();
+    if (item.actor && item.actor.root && item.actor.root.parent) {
+      item.actor.root.parent.remove(item.actor.root);
+    }
+  }
+  if (charSwitchState.entering) {
+    const ent = charSwitchState.entering.actor;
+    if (ent && ent !== showcaseObj && ent.root && ent.root.parent) {
+      ent.root.parent.remove(ent.root);
+    }
+    charSwitchState.entering = null;
+  }
+}
+
+function transitionCharSelectActor(newCharId) {
+  runnerGroup.visible = false;
+  stageGroup.visible = false;
+  overtimeGroup.visible = false;
+  showcaseGroup.visible = true;
+
+  camera.fov = 46;
+  camera.updateProjectionMatrix();
+  camera.position.set(0, 1.12, 4.5);
+  camera.lookAt(0, 0.56, 0);
+
+  const offscreenX = getShowcaseOffscreenX();
+
+  if (charSwitchState.entering) {
+    const prevEnter = charSwitchState.entering;
+    charSwitchState.entering = null;
+    if (prevEnter.actor && prevEnter.actor.root) {
+      if (prevEnter.actor.root.position.x < offscreenX - 0.15) {
+        charSwitchState.exiting.push({
+          actor: prevEnter.actor,
+          phase: prevEnter.phase === 'walk' ? 'walk' : 'turn',
+          timer: 0,
+          offscreenX
+        });
+      } else if (prevEnter.actor.root.parent) {
+        prevEnter.actor.root.parent.remove(prevEnter.actor.root);
+      }
+    }
+  } else if (showcaseObj && showcaseObj.root && showcaseObj.root.parent) {
+    charSwitchState.exiting.push({
+      actor: showcaseObj,
+      phase: 'turn',
+      timer: 0,
+      offscreenX
+    });
+  }
+
+  const nextActor = buildPlayableCharacter(newCharId);
+  nextActor.root.position.set(offscreenX, 0.25, 0);
+  nextActor.root.rotation.set(0, -Math.PI / 2, 0);
+  nextActor.setMood('normal');
+  showcaseGroup.add(nextActor.root);
+
+  showcaseObj = nextActor;
+  charSwitchState.entering = {
+    actor: nextActor,
+    phase: 'wait',
+    delay: charSwitchState.exiting.length > 0 ? 0.22 : 0,
+    maxWait: 0.42,
+    waited: 0,
+    offscreenX
+  };
+  charSwitchState.idleElapsed = 0;
+  resetShowcaseDrag();
+  setCharRotateBadgeVisible(false);
+}
+
 function hideAllScreens() {
+  clearCharSwitchTransition();
+  resetShowcaseDrag();
+  if (stageVictoryChar && stageVictoryChar.resetPose) {
+    stageVictoryChar.resetPose();
+  }
+  const canvas = document.getElementById('game-canvas');
+  if (canvas) canvas.classList.remove('rotatable', 'dragging');
   ['main-menu-ui', 'char-select-ui', 'npc-codex-ui', 'level-select-ui',
     'cutscene-ui', 'hud', 'victory-stage-ui', 'overtime-fail-ui', 'pause-modal'].forEach((id) => {
     document.getElementById(id).classList.remove('show');
@@ -197,6 +317,11 @@ function hideAllScreens() {
 }
 
 function showShowcaseActor(kind, id, camY = 1.05, camZ = 4.6, lookY = 0.52) {
+  clearCharSwitchTransition();
+  resetShowcaseDrag();
+  charSwitchState.idleElapsed = 0;
+  const canvas = document.getElementById('game-canvas');
+  if (canvas) canvas.classList.add('rotatable');
   runnerGroup.visible = false;
   stageGroup.visible = false;
   overtimeGroup.visible = false;
@@ -268,13 +393,18 @@ function showCharSelect() {
   state.phase = 'char_select';
   scene.background.setHex(0x3b5bdb);
   scene.fog.color.setHex(0x3b5bdb);
-  renderCharSelectUI();
+  renderCharSelectUI(false);
+  setCharRotateBadgeVisible(true);
   document.getElementById('char-select-ui').classList.add('show');
 }
 
-function renderCharSelectUI() {
+function renderCharSelectUI(animateSwitch = false) {
   const curChar = CHARACTERS.find((c) => c.id === saveData.selectedChar) || CHARACTERS[0];
-  showShowcaseActor('char', curChar.id, 1.12, 4.5, 0.56);
+  if (animateSwitch) {
+    transitionCharSelectActor(curChar.id);
+  } else {
+    showShowcaseActor('char', curChar.id, 1.12, 4.5, 0.56);
+  }
 
   document.getElementById('char-detail-name').textContent = curChar.name;
   document.getElementById('char-skill-badge').textContent = `【${curChar.skillName}】`;
@@ -291,9 +421,10 @@ function renderCharSelectUI() {
     `;
     btn.addEventListener('click', () => {
       audio.unlock(); audio.click();
+      if (ch.id === saveData.selectedChar) return;
       saveData.selectedChar = ch.id;
       writeSave();
-      renderCharSelectUI();
+      renderCharSelectUI(true);
     });
     tabs.appendChild(btn);
   });
@@ -537,6 +668,54 @@ function bindInputs() {
   });
 
   const shell = document.getElementById('app-shell');
+  const canvas = document.getElementById('game-canvas');
+
+  // 展示界面（主菜单 / 选人 / NPC图鉴）支持横向 360° 拖拽自由旋转角色
+  canvas.addEventListener('pointerdown', (e) => {
+    if (!isShowcasePhase() || !showcaseObj) return;
+    if (state.phase === 'char_select' && charSwitchState.entering) return;
+    showcaseDrag.active = true;
+    showcaseDrag.pointerId = e.pointerId;
+    showcaseDrag.lastX = e.clientX;
+    showcaseDrag.lastTime = performance.now();
+    showcaseDrag.vel = 0;
+    canvas.classList.add('dragging');
+    if (canvas.setPointerCapture) {
+      try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+    }
+  });
+
+  window.addEventListener('pointermove', (e) => {
+    if (!showcaseDrag.active || e.pointerId !== showcaseDrag.pointerId) return;
+    if (!isShowcasePhase() || (state.phase === 'char_select' && charSwitchState.entering)) {
+      showcaseDrag.active = false;
+      showcaseDrag.pointerId = null;
+      canvas.classList.remove('dragging');
+      return;
+    }
+    const now = performance.now();
+    const dx = e.clientX - showcaseDrag.lastX;
+    const dtMs = Math.max(8, now - showcaseDrag.lastTime);
+    const deltaYaw = dx * 0.012;
+    showcaseDrag.yaw += deltaYaw;
+    showcaseDrag.vel = (deltaYaw / dtMs) * 1000;
+    showcaseDrag.lastX = e.clientX;
+    showcaseDrag.lastTime = now;
+  });
+
+  const endShowcaseDrag = (e) => {
+    if (!showcaseDrag.active) return;
+    if (e && e.pointerId !== undefined && e.pointerId !== showcaseDrag.pointerId) return;
+    showcaseDrag.active = false;
+    showcaseDrag.pointerId = null;
+    canvas.classList.remove('dragging');
+    if (performance.now() - showcaseDrag.lastTime > 90) {
+      showcaseDrag.vel = 0;
+    }
+  };
+  window.addEventListener('pointerup', endShowcaseDrag);
+  window.addEventListener('pointercancel', endShowcaseDrag);
+
   let touchStartX = 0, touchStartY = 0, touchHandled = false;
   shell.addEventListener('touchstart', (e) => {
     if (state.phase !== 'running' || !e.touches.length) return;

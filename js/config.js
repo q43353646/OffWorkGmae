@@ -10,7 +10,7 @@ const CHARACTERS = [
     desc: '【拒绝加班】准点下班捍卫者！发动后大幅提速并进入无敌狂暴状态，直接撞飞前方一切障碍物与拦路同事。',
     duration: 6.0,
     shout: '拒绝加班！冲啊！',
-    modelPath:'./final/xiaohe.glb'
+    modelPath: './final/player/xiaohe.glb'
   },
   {
     id: 'yangyu',
@@ -20,7 +20,7 @@ const CHARACTERS = [
     desc: '【偷偷摸鱼】端着冰美式悄无声息溜走！进入带薪隐身状态直接穿透所有障碍物，同时开启全车道强力磁铁自动吸取金币。',
     duration: 6.5,
     shout: '偷偷摸鱼~看不见我！',
-    modelPath:'./final/yangyu.glb'
+    modelPath: './final/player/yangyu.glb'
   },
   {
     id: 'xiaojiao',
@@ -30,7 +30,7 @@ const CHARACTERS = [
     desc: '【我开摆了】彻底躺平，爱咋咋地！角色大字型离地悬浮高空自动巡航，无视一切地面与半空障碍并自动追逐金币，落地附带无敌保护。',
     duration: 6.5,
     shout: '我开摆了！Zzz...',
-    modelPath:'./final/xiaojiao.glb'
+    modelPath: './final/player/xiaojiao.glb'
   },
   {
     id: 'xinyue',
@@ -40,7 +40,7 @@ const CHARACTERS = [
     desc: '【感恩戴德】用职场正能量感化一切困难！瞬间将场上已有及后续出现的障碍物全部转化为双倍金币，技能期间金币收益翻倍！',
     duration: 6.0,
     shout: '感恩戴德！全变金币！',
-    modelPath:'./final/xinyue.glb'
+    modelPath: './final/player/xinyue.glb'
   },
   {
     id: 'wenwen',
@@ -50,7 +50,7 @@ const CHARACTERS = [
     desc: '【任劳任怨】超强执行力打工人！生成长效旋转文件咖啡护盾，撞到障碍物不仅不减速，还能直接解决障碍并额外奖励金币与加分。',
     duration: 8.5,
     shout: '好的收到！马上解决！',
-    modelPath:'./final/wenwen.glb'
+    modelPath: './final/player/wenwen.glb'
   }
 ];
 
@@ -75,7 +75,8 @@ const NPCS = {
     quote: '“辛苦啦宝子，这个周报数据再帮忙润色一版嘛，很快的~”',
     warn1: '娜姐：等一下呀，数据口径还有点小调整~',
     warn2: '娜姐在身后：别跑太快，报表还没核对呢！',
-    catchLine: '终于追上你啦~这份总结报告陪姐姐一起改完吧！'
+    catchLine: '终于追上你啦~这份总结报告陪姐姐一起改完吧！',
+    modelPath: './final/npc/najie.glb'
   },
   feizhuren: {
     id: 'feizhuren',

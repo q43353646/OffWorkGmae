@@ -1,6 +1,132 @@
 /* ==========================================================================
    渲染主循环与启动入口
    ========================================================================== */
+function shortestAngleDiff(from, to) {
+  let diff = (to - from) % (Math.PI * 2);
+  if (diff > Math.PI) diff -= Math.PI * 2;
+  if (diff < -Math.PI) diff += Math.PI * 2;
+  return diff;
+}
+
+function animateShowcaseActor(actor, animState, dt, nowSec, extra) {
+  if (!actor) return;
+  if (actor.updateAnim && actor.updateAnim(animState, dt, nowSec, extra)) {
+    return;
+  }
+  const p = actor.parts;
+  if (!p) return;
+  if (animState === 'walk') {
+    const ws = extra && extra.walkScale !== undefined ? extra.walkScale : 1;
+    const s = Math.sin(nowSec * 9.0);
+    p.bodyPivot.position.y = Math.abs(s) * 0.06 * ws;
+    p.bodyPivot.rotation.set(0.04 * ws, 0, -s * 0.04 * ws);
+    p.legL.rotation.x = s * 0.52 * ws;
+    p.legR.rotation.x = -s * 0.52 * ws;
+    p.armL.rotation.x = -s * 0.44 * ws;
+    p.armR.rotation.x = s * 0.44 * ws;
+  } else {
+    p.bodyPivot.position.y = 0;
+    p.bodyPivot.rotation.set(0, 0, 0);
+    p.legL.rotation.x = 0;
+    p.legR.rotation.x = 0;
+    p.armL.rotation.x = Math.sin(nowSec * 3.4) * 0.16;
+    p.armR.rotation.x = -Math.sin(nowSec * 3.4) * 0.16;
+  }
+}
+
+function updateShowcasePhase(dt, nowSec) {
+  const walkSpeed = 4.2;
+
+  // 1. 离场角色：向左转身 -> 走向左侧直到离开画面
+  for (let i = charSwitchState.exiting.length - 1; i >= 0; i--) {
+    const item = charSwitchState.exiting[i];
+    const actor = item.actor;
+    if (!actor || !actor.root || !actor.root.parent) {
+      charSwitchState.exiting.splice(i, 1);
+      continue;
+    }
+    item.timer += dt;
+    const diffYaw = shortestAngleDiff(actor.root.rotation.y, -Math.PI / 2);
+    actor.root.rotation.y += diffYaw * Math.min(1, dt * 15);
+
+    if (item.phase === 'turn') {
+      animateShowcaseActor(actor, 'walk', dt, nowSec, { walkScale: 0.45 });
+      if (Math.abs(diffYaw) < 0.35 || item.timer >= 0.16) {
+        item.phase = 'walk';
+      }
+    } else {
+      actor.root.position.x -= walkSpeed * dt;
+      animateShowcaseActor(actor, 'walk', dt, nowSec, { walkScale: 1.0 });
+      if (actor.root.position.x <= -item.offscreenX) {
+        actor.root.parent.remove(actor.root);
+        charSwitchState.exiting.splice(i, 1);
+      }
+    }
+  }
+
+  // 2. 进场角色：从右侧画面外走进中间 -> 转身面向镜头进入专属待机
+  if (state.phase === 'char_select' && charSwitchState.entering) {
+    setCharRotateBadgeVisible(false);
+    const ent = charSwitchState.entering;
+    const actor = ent.actor;
+    if (!actor || !actor.root || !actor.root.parent) {
+      charSwitchState.entering = null;
+    } else if (ent.phase === 'wait') {
+      ent.waited += dt;
+      actor.root.rotation.y = -Math.PI / 2;
+      animateShowcaseActor(actor, 'walk', dt, nowSec, { walkScale: 0.6 });
+      const centerBusy = charSwitchState.exiting.some(
+        (e) => e.actor && e.actor.root && e.actor.root.position.x > -0.65
+      );
+      if (ent.waited >= ent.delay && (!centerBusy || ent.waited >= ent.maxWait)) {
+        ent.phase = 'walk';
+      }
+    } else if (ent.phase === 'walk') {
+      const x = actor.root.position.x;
+      const stepSpeed = x < 0.55 ? Math.max(1.35, x * 5.8) : walkSpeed;
+      const nextX = Math.max(0, x - stepSpeed * dt);
+      actor.root.position.x = nextX;
+
+      const walkScale = nextX < 0.42 ? Math.max(0.2, nextX / 0.42) : 1.0;
+      if (nextX < 0.38) {
+        actor.root.rotation.y += (0 - actor.root.rotation.y) * Math.min(1, dt * 10);
+      } else {
+        actor.root.rotation.y = -Math.PI / 2;
+      }
+      animateShowcaseActor(actor, 'walk', dt, nowSec, { walkScale });
+
+      if (nextX <= 0.015) {
+        actor.root.position.x = 0;
+        ent.phase = 'turn';
+      }
+    } else if (ent.phase === 'turn') {
+      actor.root.rotation.y += (0 - actor.root.rotation.y) * Math.min(1, dt * 13);
+      animateShowcaseActor(actor, 'idle', dt, nowSec);
+      if (Math.abs(actor.root.rotation.y) < 0.025) {
+        actor.root.rotation.y = 0;
+        charSwitchState.entering = null;
+        charSwitchState.idleElapsed = 0;
+        resetShowcaseDrag();
+      }
+    }
+    return;
+  }
+
+  // 3. 正常展示待机状态：不自动旋转与上下抖动，仅播放专属待机动作并响应手动 360° 横向旋转
+  if (state.phase === 'char_select') {
+    setCharRotateBadgeVisible(charSwitchState.exiting.length === 0 && !!showcaseObj);
+  }
+  if (showcaseObj) {
+    if (!showcaseDrag.active && Math.abs(showcaseDrag.vel) > 0.0001) {
+      showcaseDrag.yaw += showcaseDrag.vel * dt;
+      showcaseDrag.vel *= Math.exp(-7.5 * dt);
+      if (Math.abs(showcaseDrag.vel) < 0.005) showcaseDrag.vel = 0;
+    }
+    showcaseObj.root.rotation.y += (showcaseDrag.yaw - showcaseObj.root.rotation.y) * Math.min(1, dt * 18);
+    animateShowcaseActor(showcaseObj, 'idle', dt, nowSec);
+  }
+}
+
 function animate(timeMs) {
   requestAnimationFrame(animate);
   const nowSec = (timeMs || 0) * 0.001;
@@ -8,15 +134,7 @@ function animate(timeMs) {
   lastTimeMs = timeMs || 0;
 
   if (state.phase === 'menu' || state.phase === 'char_select' || state.phase === 'npc_codex') {
-    if (showcaseObj) {
-      const rotSpeed = state.phase === 'menu' ? 0.55 : 0.95;
-      showcaseObj.root.rotation.y = Math.sin(nowSec * rotSpeed) * 0.42;
-      if (!showcaseObj.updateAnim || !showcaseObj.updateAnim('idle', dt, nowSec)) {
-        showcaseObj.parts.bodyPivot.position.y = Math.abs(Math.sin(nowSec * 3.4)) * 0.06;
-        showcaseObj.parts.armL.rotation.x = Math.sin(nowSec * 3.4) * 0.16;
-        showcaseObj.parts.armR.rotation.x = -Math.sin(nowSec * 3.4) * 0.16;
-      }
-    }
+    updateShowcasePhase(dt, nowSec);
   } else if (state.phase === 'cutscene') {
     updateCutscene(dt, nowSec);
   } else if (state.phase === 'camera_transition') {
@@ -31,7 +149,7 @@ function animate(timeMs) {
       stageVictoryChar.parts.armR.rotation.set(-2.3, 0, 0.35 - Math.sin(nowSec * 9) * 0.2);
     }
   } else if (state.phase === 'overtime_fail') {
-    if (overtimeBossObj) {
+    if (overtimeBossObj && (!overtimeBossObj.updateAnim || !overtimeBossObj.updateAnim('npc_scold', dt, nowSec))) {
       overtimeBossObj.parts.armR.rotation.x = -0.9 + Math.sin(nowSec * 10) * 0.3;
     }
     if (overtimePlayerObj && (!overtimePlayerObj.updateAnim || !overtimePlayerObj.updateAnim('fail', dt, nowSec))) {
