@@ -1,12 +1,22 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-  <link rel="icon" type="image/png" href="./icon/favicon.png">
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <!-- 微信/ QQ 抓取缩略图 -->
-  <meta itemprop="image" content="./icon/share-icon.png" />
   <title>我要下班！I WANT TO GET OFF WORK!</title>
+  <meta name="description" content="一局几十秒的摸鱼小游戏：躲开老板、撑到 18:00，看看你今天能不能准点下班。" />
+  <!-- 微信 / QQ 分享抓取（必须用绝对地址） -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="我要下班" />
+  <meta property="og:title" content="我要下班！I WANT TO GET OFF WORK!" />
+  <meta property="og:description" content="一局几十秒的摸鱼小游戏：躲开老板、撑到 18:00，看看你今天能不能准点下班。" />
+  <meta property="og:url" content="https://www.msys.website/" />
+  <meta property="og:image" content="https://www.msys.website/icon/share-cover.jpg" />
+  <meta property="og:image:type" content="image/jpeg" />
+  <meta property="og:image:width" content="500" />
+  <meta property="og:image:height" content="500" />
+  <link rel="icon" type="image/png" href="./icon/favicon-64.png" />
+  <link rel="apple-touch-icon" href="./icon/share-cover.jpg" />
   <link rel="stylesheet" href="./css/style.css" />
   <script src="./libs/three.min.js"></script>
   <script src="./libs/fflate.min.js"></script>
@@ -17,7 +27,7 @@
 </head>
 <body>
   <div style="display:none;">
-    <img src="./icon/share-icon.png" alt="我要下班" />
+    <img src="./icon/share-cover.jpg" alt="我要下班" />
   </div>
   <div id="app-shell">
     <canvas id="game-canvas"></canvas>
