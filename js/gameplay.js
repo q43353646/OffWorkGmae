@@ -38,12 +38,12 @@ const state = {
   postSkillInvuln: 0,
 
   // 技能细分状态
-  pushAnimTimer: 0,          // 小贺：单手随机推开障碍动作计时
+  pushAnimTimer: 0, // 小贺：单手随机推开障碍动作计时
   pushAnimDuration: 0.36,
-  pushSide: 1,               // -1 左手，1 右手
-  yangyuGhostCharges: 0,     // 洋芋：剩余可隐身穿障次数（固定 1 次）
-  volvoCrashed: false,       // 河南少爷：驾驶沃尔沃期间是否撞车
-  volvoBlockedTipTimer: 0,   // 河南少爷：禁跳/禁滑铲提示冷却
+  pushSide: 1, // -1 左手，1 右手
+  yangyuGhostCharges: 0, // 洋芋：剩余可隐身穿障次数（固定 1 次）
+  volvoCrashed: false, // 河南少爷：驾驶沃尔沃期间是否撞车
+  volvoBlockedTipTimer: 0, // 河南少爷：禁跳/禁滑铲提示冷却
 
   // 追击距离系统（默认 3 格，河南少爷最高可拉到 5 格；hits 始终 >= 0 兼容旧 HUD）
   chaseGap: DEFAULT_CHASE_GAP,
@@ -111,7 +111,6 @@ function showSkillBannerPopup(text, variant = 'big') {
  */
 function setChaseGap(nextGap) {
   state.chaseGap = Math.max(0, Math.min(MAX_CHASE_GAP, nextGap));
-  // 保持 state.hits 在 0~3 范围内，确保 ui.js 中原 updateHudUI 的 repeat() 绝不报错
   state.hits = Math.max(0, DEFAULT_CHASE_GAP - state.chaseGap);
 
   const dangerEl = document.getElementById('danger-vignette');
@@ -179,7 +178,6 @@ function setupRunnerActors(npcId) {
   if (npcObj && npcObj.root.parent) npcObj.root.parent.remove(npcObj.root);
 
   playerObj = buildPlayableCharacter(saveData.selectedChar);
-  // 确保所有角色（包含新增的河南少爷）均具备单手推开与黑色沃尔沃载具变身接口
   if (typeof Xiaohe3D !== 'undefined' && playerObj && typeof playerObj.setVehicleMode !== 'function') {
     playerObj = Xiaohe3D.wrapCharacter(playerObj, saveData.selectedChar);
   }
@@ -201,9 +199,11 @@ function launchLevel(lvlNum) {
   state.mode = 'level';
   state.level = lvl.num;
   state.chapter = lvl.chapter;
+  if (lvl.regionId) saveData.selectedRegionId = lvl.regionId;
   saveData.lastPlayedLevel = lvl.num;
   saveData.lastPlayedChapter = lvl.chapter;
   writeSave();
+
   state.baseSpeed = lvl.speed;
   state.curSpeed = lvl.speed;
   state.targetDistance = lvl.length;
@@ -214,9 +214,10 @@ function launchLevel(lvlNum) {
   resetRunCommon(lvl.npcId);
   applyChapterTheme(lvl.chapter, true);
 
-  const chInfo = CHAPTER_THEMES[lvl.chapter];
+  const chInfo = CHAPTER_THEMES[lvl.chapter % CHAPTER_THEMES.length];
   const playerCfg = getSelectedCharConfig();
-  document.getElementById('cutscene-time-chip').textContent = `${chInfo.timeLabel} · ${chInfo.area}`;
+  const regionLabel = chInfo.regionName || chInfo.name;
+  document.getElementById('cutscene-time-chip').textContent = `${regionLabel} · ${chInfo.area}`;
   state.cutsceneLines = [
     { speaker: NPCS[lvl.npcId].name, portraitId: lvl.npcId, isPlayer: false, text: lvl.npcLine },
     { speaker: playerCfg.name, portraitId: playerCfg.id, isPlayer: true, text: lvl.playerLine }
@@ -244,9 +245,9 @@ function launchEndlessMode() {
   applyChapterTheme(0, true);
 
   const playerCfg = getSelectedCharConfig();
-  document.getElementById('cutscene-time-chip').textContent = '无尽加班路 · 全章节大逃亡';
+  document.getElementById('cutscene-time-chip').textContent = '无尽加班路 · 北京16区大逃亡';
   state.cutsceneLines = [
-    { speaker: '静姐', portraitId: 'jingjie', isPlayer: false, text: '全公司六个部门的加急需求都在后面追着你，看你能跑到第几站！' },
+    { speaker: '静姐', portraitId: 'jingjie', isPlayer: false, text: '全北京十六个区的加急需求都在后面追着你，看你能跑到第几区！' },
     { speaker: playerCfg.name, portraitId: playerCfg.id, isPlayer: true, text: '只要跑得够快，KPI就追不上我！冲啊！' }
   ];
   startCutscene();
@@ -425,8 +426,9 @@ function startRunningPhase() {
   npcObj.setMood('smug');
 
   const charCfg = getSelectedCharConfig();
+  const lvl = LEVELS[state.level - 1] || LEVELS[0];
   document.getElementById('hud-level-badge').textContent =
-    state.mode === 'endless' ? '无尽模式' : `第${state.level}关`;
+    state.mode === 'endless' ? '无尽模式' : `${lvl.regionShortName} ${lvl.stageInRegion}/${lvl.regionTotalStages}`;
   document.getElementById('hud-exit-flag').textContent =
     state.mode === 'endless' ? '无尽' : '出口';
   document.getElementById('energy-skill-name').textContent = `${charCfg.skillName}能量`;
@@ -449,7 +451,12 @@ function startRunningPhase() {
   syncExtendedChaseHud();
   document.getElementById('hud').classList.add('show');
   const chInfo = CHAPTER_THEMES[state.chapter % CHAPTER_THEMES.length];
-  showZoneBanner(state.mode === 'endless' ? `无尽逃亡 · ${chInfo.area}` : `第${state.level}关 · ${chInfo.area}`);
+  const rName = chInfo.regionName || chInfo.name;
+  showZoneBanner(
+    state.mode === 'endless'
+      ? `无尽逃亡 · ${rName}`
+      : `${rName} 第${lvl.stageInRegion}关 · ${lvl.title}`
+  );
 }
 
 /**
@@ -469,7 +476,6 @@ function spawnWave() {
   const xinyueActive = state.skillActive && saveData.selectedChar === 'xinyue';
   const volvoActive = isVehicleDriving();
   const lanes = [0, 1, 2];
-  // 始终保证至少有 1 条安全空车道可供左右变道，黑色沃尔沃驾驶期间不会刷出无解三道封死
   const obsCount = Math.random() < state.doubleObsChance ? 2 : 1;
 
   for (let i = lanes.length - 1; i > 0; i--) {
@@ -491,7 +497,6 @@ function spawnWave() {
     const obsX = LANE_X[laneIdx];
 
     if (xinyueActive) {
-      // 新月技能：后续生成的障碍物也转化为普通金币（非双倍、不充能）
       for (let k = -1; k <= 1; k++) {
         spawnConvertedCoinAt(obsX, 0.85 + (k === 0 ? 0.25 : 0), obsZ + k * 1.35);
       }
@@ -502,7 +507,6 @@ function spawnWave() {
     mesh.position.set(obsX, 0, obsZ);
     runnerGroup.add(mesh);
 
-    // 沃尔沃驾驶期间禁止同事横移封死唯一空车道
     const canMove = !volvoActive && kind === 'colleague' && Math.random() < state.movingChance;
     activeObstacles.push({
       mesh,
@@ -537,11 +541,6 @@ function spawnWave() {
   }
 }
 
-/**
- * 障碍物被撞飞/单手推飞动画
- * @param {object} obs 障碍对象
- * @param {number} [pushSide] -1 推向左侧，1 推向右侧；不传则随机方向
- */
 function launchSmashedObstacle(obs, pushSide) {
   const mesh = obs.mesh;
   const dir = (pushSide === -1 || pushSide === 1) ? pushSide : (Math.random() < 0.5 ? -1 : 1);
@@ -581,7 +580,6 @@ function activateSkill() {
 
   audio.skill();
   playerObj.setMood('happy');
-  // 所有角色发动技能弹出文字停留时间增加 1.5 秒
   showSkillBannerPopup(charCfg.shout, 'big');
 
   if (charCfg.id === 'xiaohe') {
@@ -597,12 +595,10 @@ function activateSkill() {
   } else if (charCfg.id === 'xinyue') {
     convertAllObstaclesToCoins();
   } else if (charCfg.id === 'wenwen') {
-    // 方案 A：【冷静分析】子弹时间专注滤镜，关闭旧版无敌护盾球
     skillShieldMesh.visible = false;
     const focusEl = document.getElementById('focus-vignette');
     if (focusEl) focusEl.classList.add('active');
   } else if (charCfg.id === 'henanshaoye') {
-    // 河南少爷：【上车跑路】召唤黑色沃尔沃轿车，立即落地并禁止跳跃/滑铲
     state.playerY = 0;
     state.velY = 0;
     state.isGrounded = true;
@@ -611,7 +607,6 @@ function activateSkill() {
     if (playerObj.setVehicleMode) playerObj.setVehicleMode(true);
     document.getElementById('speed-lines').classList.add('active');
 
-    // 变身瞬间拉开 1 格距离（上限可扩至 5 格）
     const initGain = sCfg.initialDistanceGain !== undefined ? sCfg.initialDistanceGain : 1;
     const gained = changeChaseGap(initGain);
     if (gained > 0) {
@@ -651,11 +646,9 @@ function endSkill(reason = 'natural') {
     showComicPopup('落地无敌保护！');
   } else if (charId === 'henanshaoye') {
     if (reason === 'volvo_crash' || state.volvoCrashed) {
-      // 撞车强制下车：不掉追击距离，附带短暂安全脱离无敌
       state.postSkillInvuln = 1.1;
       showSkillBannerPopup(sCfg.crashShout || '安全气囊护体！平安下车！', 'big');
     } else {
-      // 全程未撞车安全下车：再拉开 1 格距离（共拉开 2 格，最高 5 格）
       const finishGain = sCfg.cleanFinishDistanceGain !== undefined ? sCfg.cleanFinishDistanceGain : 1;
       const gained = changeChaseGap(finishGain);
       if (gained > 0) {
@@ -752,10 +745,10 @@ function updateEndlessZones() {
     state.chapter = zoneIdx % CHAPTER_THEMES.length;
     applyChapterTheme(state.chapter, false);
 
-    state.baseSpeed = Math.min(29, 18.5 + zoneIdx * 1.15);
-    state.spawnInterval = Math.max(0.56, 1.28 - zoneIdx * 0.06);
-    state.doubleObsChance = Math.min(0.78, 0.28 + zoneIdx * 0.05);
-    state.movingChance = Math.min(0.50, 0.10 + zoneIdx * 0.05);
+    state.baseSpeed = Math.min(30, 18.5 + zoneIdx * 0.85);
+    state.spawnInterval = Math.max(0.55, 1.28 - zoneIdx * 0.05);
+    state.doubleObsChance = Math.min(0.80, 0.28 + zoneIdx * 0.04);
+    state.movingChance = Math.min(0.52, 0.10 + zoneIdx * 0.04);
 
     const npcOrder = ['jingjie', 'najie', 'feizhuren'];
     const nextNpcId = npcOrder[zoneIdx % npcOrder.length];
@@ -776,7 +769,8 @@ function updateEndlessZones() {
     }
 
     const chInfo = CHAPTER_THEMES[state.chapter];
-    showZoneBanner(`进入新区域：${chInfo.area}！`);
+    const rName = chInfo.regionName || chInfo.name;
+    showZoneBanner(`进入新区域：${rName} · ${chInfo.area}！`);
     showComicPopup(`${NPCS[state.currentNpcId].name}来追你了！`);
   }
 }
@@ -803,7 +797,6 @@ function updateRunning(dt, nowSec) {
   const isWenwenSkill = state.skillActive && charId === 'wenwen';
   const isHenanSkill = state.skillActive && charId === 'henanshaoye';
 
-  // 雯雯【冷静分析】：全场跑道与障碍流速减缓 45%，自身操作保持原始 dt 速度
   const worldTimeScale = isWenwenSkill ? (sCfg.worldTimeScale || 0.55) : 1.0;
   const worldDt = dt * worldTimeScale;
 
@@ -840,7 +833,6 @@ function updateRunning(dt, nowSec) {
     }
   });
 
-  // 自身变道、跳跃、滑铲全部使用原始 dt（雯雯子弹时间期间自身响应不受减速影响）
   const targetX = LANE_X[state.lane];
   const dx = targetX - state.playerX;
   state.playerX += dx * Math.min(1, dt * 15);
@@ -848,7 +840,6 @@ function updateRunning(dt, nowSec) {
   const laneHopY = isHenanSkill ? 0 : Math.sin((state.laneHopTimer / 0.16) * Math.PI) * 0.22;
 
   if (isHenanSkill) {
-    // 黑色沃尔沃禁止跳跃、禁止滑铲
     if ((state.jumpBufferTimer > 0 || state.slideTimer > 0) && state.volvoBlockedTipTimer <= 0) {
       state.volvoBlockedTipTimer = 0.9;
       showComicPopup('车车不能跳/铲！快变道！');
@@ -859,7 +850,6 @@ function updateRunning(dt, nowSec) {
     state.velY = 0;
     state.isGrounded = true;
   } else if (isXiaojiaoSkill) {
-    // 小焦：超长高空离地悬浮巡航，不自动追金币、不吸金币
     state.jumpBufferTimer = 0;
     state.slideTimer = 0;
     const floatH = sCfg.floatHeight || 2.15;
@@ -959,7 +949,6 @@ function updateRunning(dt, nowSec) {
     p.legL.rotation.set(s * 0.78, 0, 0);
     p.legR.rotation.set(-s * 0.78, 0, 0);
 
-    // 回退低模也同步小贺单手随机左右推开动作
     if (pushStrike > 0.01) {
       if (state.pushSide < 0) {
         p.armL.rotation.set(-1.35 * pushStrike, 0, -1.15 * pushStrike);
@@ -1022,7 +1011,6 @@ function updateRunning(dt, nowSec) {
     }
     obs.mesh.position.set(obs.x, 0, obs.z);
 
-    // 雯雯【冷静分析】：安全躲过障碍物后自动拍出 DONE! 印章并额外加分
     if (isWenwenSkill && !obs.wenwenStamped && obs.z > 0.92) {
       obs.wenwenStamped = true;
       const dodgeBonus = sCfg.dodgeBonusScore || 15;
@@ -1043,10 +1031,8 @@ function updateRunning(dt, nowSec) {
     const hitXRange = isHenanSkill ? 1.02 : 0.92;
 
     if (dz < hitZRange && dxObs < hitXRange) {
-      // 洋芋：当前障碍已由本次隐身穿透，放行避免重复触发
       if (obs.ghostMarked) continue;
 
-      // 洋芋：隐身仅对 1 次障碍物生效，生效后立刻取消隐身（磁吸效果保持）
       if (isYangyuSkill && state.yangyuGhostCharges > 0) {
         obs.ghostMarked = true;
         state.yangyuGhostCharges--;
@@ -1057,16 +1043,13 @@ function updateRunning(dt, nowSec) {
         continue;
       }
 
-      // 小焦：高空悬浮无视地面与半空障碍
       if (isXiaojiaoSkill) continue;
 
-      // 常规躲避判定（黑色沃尔沃禁跳禁铲，不能靠跳跃/滑铲躲避）
       if (!isHenanSkill) {
         if (obs.kind === 'low' && state.playerY > 0.92) continue;
         if (obs.kind === 'high' && state.slideTimer > 0 && state.isGrounded) continue;
       }
 
-      // 河南少爷驾驶沃尔沃撞车：触发安全气囊强制下车，不掉距离、不减速
       if (isHenanSkill) {
         activeObstacles.splice(i, 1);
         launchSmashedObstacle(obs);
@@ -1078,7 +1061,6 @@ function updateRunning(dt, nowSec) {
         continue;
       }
 
-      // 小贺【拒绝加班】：加速无敌 + 随机左右手单手把障碍向两侧推开（取消撞飞加分）
       if (isXiaoheSkill) {
         activeObstacles.splice(i, 1);
         const pushSide = Math.random() < 0.5 ? -1 : 1;
@@ -1100,7 +1082,6 @@ function updateRunning(dt, nowSec) {
     }
   }
 
-  // 仅洋芋技能保留全车道金币磁吸（小焦已取消自动吸取金币）
   const magnetActive = isYangyuSkill;
   for (let i = activeCoins.length - 1; i >= 0; i--) {
     const c = activeCoins[i];
@@ -1128,13 +1109,11 @@ function updateRunning(dt, nowSec) {
       if (c.mesh.parent) c.mesh.parent.remove(c.mesh);
       activeCoins.splice(i, 1);
 
-      // 新月取消双倍加分，所有转化金币均为普通 1 倍
       const gain = c.isDouble ? 2 : 1;
       state.coins += gain;
       state.combo++;
       state.multiplier = Math.min(5, 1 + Math.floor(state.combo / 10));
 
-      // 新月转化出来的金币（c.noEnergy）取消充能效果
       if (!state.skillActive && !c.noEnergy) {
         state.energy = Math.min(100, state.energy + 2.5);
       }

@@ -154,6 +154,9 @@ html, body {
   pointer-events: none;
   transition: opacity 0.2s ease, transform 0.2s ease;
   white-space: nowrap;
+  max-width: 92%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 #toast-msg.show {
@@ -381,10 +384,37 @@ html, body {
   min-width: 0;
 }
 
+.strip-name-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
 .strip-name {
   font-size: 13.5px;
   font-weight: 900;
   color: #1a1a1a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.menu-region-chip {
+  flex-shrink: 0;
+  background: #228be6;
+  color: #fff;
+  border: 2px solid #1a1a1a;
+  border-radius: 999px;
+  padding: 1px 8px;
+  font-size: 10.5px;
+  font-weight: 900;
+  box-shadow: 1.5px 1.5px 0 #1a1a1a;
+  cursor: pointer;
+}
+
+.menu-region-chip:active {
+  transform: translate(1px, 1px);
 }
 
 .strip-skill {
@@ -394,6 +424,7 @@ html, body {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  margin-top: 2px;
 }
 
 /* 今日拦路BOSS预览条 */
@@ -489,6 +520,7 @@ html, body {
   align-items: center;
   justify-content: space-between;
   gap: 6px;
+  flex-shrink: 0;
 }
 
 .back-btn {
@@ -595,7 +627,6 @@ html, body {
 
 #char-select-ui.show { display: flex; }
 
-/* 角色头顶 360° 旋转提示标识（欧美漫画风纯图标） */
 .char-rotate-badge {
   position: absolute;
   top: clamp(54px, 7.6%, 68px);
@@ -707,7 +738,6 @@ html, body {
   border-radius: 14px;
 }
 
-/* 左右可继续滑动的柔边渐变提示 */
 .char-tabs-viewport::before,
 .char-tabs-viewport::after {
   content: '';
@@ -764,7 +794,6 @@ html, body {
   display: none;
 }
 
-/* 精确计算：单行一页完整展示 4 个卡片（3 个 6px 间距 = 18px） */
 .char-tab {
   flex: 0 0 calc((100% - 18px) / 4);
   min-width: calc((100% - 18px) / 4);
@@ -978,15 +1007,19 @@ html, body {
   line-height: 1.35;
 }
 
-/* ======================== 3. 36关路线图 Level Select ======================== */
+/* ======================== 3. 北京16区地图总览 Map Overview ======================== */
 #level-select-ui {
   position: absolute;
   inset: 0;
   z-index: 33;
   display: none;
   flex-direction: column;
-  background: #f8f0dc;
-  padding: 12px;
+  background:
+    radial-gradient(rgba(26, 26, 26, 0.08) 1.2px, transparent 1.2px),
+    linear-gradient(180deg, #fcecc9 0%, #f4dfb6 100%);
+  background-size: 10px 10px, 100% 100%;
+  padding: 10px 10px 12px;
+  gap: 8px;
 }
 
 #level-select-ui.show { display: flex; }
@@ -997,52 +1030,302 @@ html, body {
   border-radius: 999px;
 }
 
-.roadmap-scroll {
+.map-overview-body {
   flex: 1;
-  overflow-y: auto;
-  margin-top: 10px;
-  padding-right: 4px;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px;
 }
 
-.chapter-block {
+/* 上半区：欧美漫画风北京市16区交互地图卡片 */
+.bj-map-panel {
+  flex: 1.15;
+  min-height: 220px;
+  display: flex;
+  flex-direction: column;
+  background:
+    radial-gradient(rgba(51, 154, 240, 0.14) 1.2px, transparent 1.2px),
+    linear-gradient(180deg, #fff9e6 0%, #e7f5ff 100%);
+  background-size: 11px 11px, 100% 100%;
+  border: 3.5px solid #1a1a1a;
+  border-radius: 16px;
+  box-shadow: 4px 4px 0 #1a1a1a;
+  padding: 6px 6px 4px;
+  overflow: hidden;
+}
+
+.bj-map-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 2px;
+  padding: 0 2px;
+  flex-shrink: 0;
+}
+
+.bj-map-stamp {
+  background: #1a1a1a;
+  color: #ffd43b;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.7px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  transform: skewX(-6deg);
+}
+
+.bj-map-progress {
+  background: #ffd43b;
+  color: #1a1a1a;
+  border: 2px solid #1a1a1a;
+  border-radius: 999px;
+  padding: 1px 8px;
+  font-size: 10.5px;
+  font-weight: 900;
+}
+
+.bj-map-stage {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.bj-map-svg {
+  width: 100%;
+  height: 100%;
+  max-height: 100%;
+  display: block;
+  overflow: visible;
+}
+
+.bj-district {
+  cursor: pointer;
+  transition: filter 0.14s ease, opacity 0.14s ease;
+}
+
+.bj-district.unlocked:hover .bj-poly-fill {
+  filter: brightness(1.07);
+}
+
+.bj-district.locked .bj-poly-fill {
+  fill: #ced4da;
+}
+
+.bj-district.locked.selected .bj-poly-fill {
+  fill: #dee2e6;
+}
+
+.bj-name-text {
+  font-weight: 900;
+  fill: #1a1a1a;
+  stroke: #ffffff;
+  stroke-width: 3.4px;
+  paint-order: stroke;
+  stroke-linejoin: round;
+}
+
+.bj-name-text.is-locked {
+  fill: #495057;
+  stroke: #f1f3f5;
+  stroke-width: 2.8px;
+}
+
+.bj-count-text {
+  font-weight: 900;
+  fill: #c92a2a;
+  stroke: #fff9db;
+  stroke-width: 2.8px;
+  paint-order: stroke;
+}
+
+.bj-count-text.is-locked {
+  fill: #6c757d;
+  stroke: #f1f3f5;
+  stroke-width: 2.2px;
+}
+
+.bj-selected-overlay .bj-halo-outer {
+  animation: bjHaloPulse 1.3s ease-in-out infinite alternate;
+}
+
+@keyframes bjHaloPulse {
+  from { opacity: 0.72; }
+  to { opacity: 1; }
+}
+
+/* 下半区：当前选中区域详情、难度与关卡列表 */
+.region-detail-panel {
+  flex: 0.95;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
   background: #fff9db;
   border: 3.5px solid #1a1a1a;
   border-radius: 16px;
   box-shadow: 4px 4px 0 #1a1a1a;
-  padding: 10px;
+  padding: 8px;
+  overflow: hidden;
 }
 
-.chapter-head {
+.region-switcher-bar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  margin-bottom: 8px;
-  padding-bottom: 5px;
+  gap: 6px;
+  padding-bottom: 6px;
   border-bottom: 2.5px dashed #1a1a1a;
+  flex-shrink: 0;
 }
 
-.chapter-title {
-  font-size: 14px;
+.region-nav-btn {
+  width: 30px;
+  height: 36px;
+  border-radius: 10px;
+  border: 2.5px solid #1a1a1a;
+  background: linear-gradient(180deg, #ffe066 0%, #fcc419 100%);
+  color: #1a1a1a;
+  font-size: 19px;
   font-weight: 900;
+  line-height: 1;
+  box-shadow: 2px 2px 0 #1a1a1a;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.region-nav-btn:active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 #1a1a1a;
+}
+
+.region-switcher-center {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.region-title-line {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: nowrap;
+}
+
+.region-order-pill {
+  background: #1a1a1a;
+  color: #ffd43b;
+  font-size: 10px;
+  font-weight: 900;
+  padding: 1px 6px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.region-detail-name {
+  font-size: 15.5px;
+  font-weight: 900;
+  color: #1a1a1a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.region-status-pill {
+  margin-left: auto;
+  font-size: 10px;
+  font-weight: 900;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 2px solid #1a1a1a;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.region-status-pill.active {
+  background: #228be6;
+  color: #fff;
+}
+
+.region-status-pill.unlocked {
+  background: #ffd43b;
   color: #1a1a1a;
 }
 
-.chapter-tag {
-  font-size: 10.5px;
-  font-weight: 900;
-  background: #1a1a1a;
-  color: #ffd43b;
-  padding: 2px 8px;
-  border-radius: 999px;
+.region-status-pill.cleared {
+  background: #2f9e44;
+  color: #fff;
 }
 
-.level-list {
+.region-status-pill.locked {
+  background: #adb5bd;
+  color: #212529;
+}
+
+.region-meta-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.region-area-sub {
+  font-size: 11px;
+  font-weight: 800;
+  color: #495057;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.region-diff-badge {
+  font-size: 10px;
+  font-weight: 900;
+  padding: 1px 6px;
+  border-radius: 8px;
+  border: 1.8px solid #1a1a1a;
+  background: #e7f5ff;
+  color: #1971c2;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.region-diff-badge.diff-lv-1 { background: #d3f9d8; color: #2b8a3e; }
+.region-diff-badge.diff-lv-2 { background: #d0ebff; color: #1864ab; }
+.region-diff-badge.diff-lv-3 { background: #fff3bf; color: #d9480f; }
+.region-diff-badge.diff-lv-4 { background: #ffd8a8; color: #c92a2a; }
+.region-diff-badge.diff-lv-5 { background: #ffe3e3; color: #c92a2a; }
+
+.region-lock-banner {
+  display: none;
+  background: #e9ecef;
+  color: #495057;
+  border: 2px dashed #495057;
+  border-radius: 10px;
+  padding: 5px 8px;
+  font-size: 11px;
+  font-weight: 900;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.region-lock-banner.show {
+  display: block;
+}
+
+.region-levels-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 6px;
+  padding-right: 2px;
 }
 
 .level-row {
@@ -1052,29 +1335,42 @@ html, body {
   background: #fff;
   border: 2.5px solid #1a1a1a;
   border-radius: 12px;
+  box-shadow: 2px 2px 0 #1a1a1a;
   padding: 7px 9px;
   cursor: pointer;
+  transition: transform 0.08s ease;
+}
+
+.level-row:active:not(.locked) {
+  transform: translate(1px, 1px);
 }
 
 .level-row.locked {
-  opacity: 0.52;
+  opacity: 0.56;
   background: #e9ecef;
   cursor: not-allowed;
+  box-shadow: none;
 }
 
 .lvl-num-badge {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
+  min-width: 38px;
+  height: 30px;
+  padding: 0 5px;
+  border-radius: 999px;
   background: #ff922b;
   border: 2.5px solid #1a1a1a;
   color: #fff;
   font-weight: 900;
-  font-size: 13px;
+  font-size: 12px;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  text-shadow: 1px 1px 0 #1a1a1a;
+}
+
+.level-row.locked .lvl-num-badge {
+  background: #868e96;
 }
 
 .lvl-meta {
@@ -1095,6 +1391,9 @@ html, body {
   font-size: 10.5px;
   font-weight: 800;
   color: #868e96;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .lvl-stars {
@@ -1102,6 +1401,7 @@ html, body {
   letter-spacing: 1px;
   color: #fcc419;
   text-shadow: 1px 1px 0 #1a1a1a;
+  flex-shrink: 0;
 }
 
 /* ======================== 4. 开场漫画分镜 Cutscene ======================== */
@@ -1240,9 +1540,10 @@ html, body {
   border-radius: 11px;
   box-shadow: 3px 3px 0 #1a1a1a;
   padding: 4px 10px;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 900;
   text-shadow: 1px 1px 0 #1a1a1a;
+  white-space: nowrap;
 }
 
 .hp-box {
@@ -1278,7 +1579,6 @@ html, body {
   border-radius: 11px;
 }
 
-/* 追击与出口进度条 */
 .progress-track-wrap {
   position: relative;
   height: 22px;
@@ -1377,7 +1677,6 @@ html, body {
   transform: translateY(0);
 }
 
-/* 底部技能能量槽（无任何左右跳滑虚拟按键） */
 .hud-bottom {
   pointer-events: auto;
   display: flex;
@@ -1490,11 +1789,16 @@ html, body {
   transform: translate(-50%, -50%) rotate(-12deg);
 }
 
-/* 技能发动弹窗：在原有停留基础上额外延长 1.5 秒 */
+/* 技能发动弹窗：固定在 HUD 下方红框区域，总时长 1.9 秒 */
 .comic-pop.skill-stay,
 .comic-popup.skill-stay {
-  top: 36%;
-  animation: skillPopupStay 2.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  top: 23%;
+  left: 50%;
+  max-width: 88%;
+  font-size: 20px;
+  line-height: 1.25;
+  padding: 6px 14px;
+  animation: skillPopupStay 1.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 @keyframes popUpAnim {
@@ -1504,11 +1808,11 @@ html, body {
 }
 
 @keyframes skillPopupStay {
-  0% { opacity: 0; transform: translate(-50%, -25%) scale(0.5) rotate(-4deg); }
-  10% { opacity: 1; transform: translate(-50%, -52%) scale(1.1) rotate(-2deg); }
-  16% { opacity: 1; transform: translate(-50%, -50%) scale(1.0) rotate(-2deg); }
-  84% { opacity: 1; transform: translate(-50%, -56%) scale(1.02) rotate(-1.5deg); }
-  100% { opacity: 0; transform: translate(-50%, -95%) scale(0.92) rotate(0deg); }
+  0% { opacity: 0; transform: translate(-50%, -38%) scale(0.6) rotate(-4deg); }
+  12% { opacity: 1; transform: translate(-50%, -52%) scale(1.08) rotate(-1.5deg); }
+  20% { opacity: 1; transform: translate(-50%, -50%) scale(1.0) rotate(-1.5deg); }
+  80% { opacity: 1; transform: translate(-50%, -52%) scale(1.01) rotate(-1deg); }
+  100% { opacity: 0; transform: translate(-50%, -72%) scale(0.92) rotate(0deg); }
 }
 
 /* ======================== 6. 通关舞台 & 加班失败 & 暂停 ======================== */
@@ -1550,6 +1854,24 @@ html, body {
   border-radius: 18px;
   box-shadow: 5px 5px 0 #1a1a1a;
   padding: 12px;
+}
+
+.stage-unlock-notice {
+  display: none;
+  margin-bottom: 8px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  border: 2.5px solid #1a1a1a;
+  background: linear-gradient(180deg, #ffe066 0%, #fcc419 100%);
+  color: #c92a2a;
+  font-size: 12.5px;
+  font-weight: 900;
+  text-align: center;
+  box-shadow: 2.5px 2.5px 0 #1a1a1a;
+}
+
+.stage-unlock-notice.show {
+  display: block;
 }
 
 .stars-row {
@@ -1643,44 +1965,3 @@ html, body {
   vertical-align: middle;
   filter: drop-shadow(1px 1px 0 #1a1a1a);
 }
-
-/* ... existing code ... */
-.comic-pop.stamp,
-.comic-popup.stamp {
-  font-size: 28px;
-  color: #2f9e44;
-  background: #fff9db;
-  padding: 4px 16px;
-  border: 4px solid #2f9e44;
-  border-radius: 10px;
-  transform: translate(-50%, -50%) rotate(-12deg);
-}
-
-/* 技能发动弹窗：固定在 HUD 下方红框区域，总时长 1.9 秒（降低 1 秒） */
-.comic-pop.skill-stay,
-.comic-popup.skill-stay {
-  top: 23%;
-  left: 50%;
-  max-width: 88%;
-  font-size: 20px;
-  line-height: 1.25;
-  padding: 6px 14px;
-  animation: skillPopupStay 1.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-
-@keyframes popUpAnim {
-  0% { opacity: 0; transform: translate(-50%, -30%) scale(0.4); }
-  25% { opacity: 1; transform: translate(-50%, -55%) scale(1.1); }
-  100% { opacity: 0; transform: translate(-50%, -115%) scale(0.95); }
-}
-
-@keyframes skillPopupStay {
-  0% { opacity: 0; transform: translate(-50%, -38%) scale(0.6) rotate(-4deg); }
-  12% { opacity: 1; transform: translate(-50%, -52%) scale(1.08) rotate(-1.5deg); }
-  20% { opacity: 1; transform: translate(-50%, -50%) scale(1.0) rotate(-1.5deg); }
-  80% { opacity: 1; transform: translate(-50%, -52%) scale(1.01) rotate(-1deg); }
-  100% { opacity: 0; transform: translate(-50%, -72%) scale(0.92) rotate(0deg); }
-}
-
-/* ======================== 6. 通关舞台 & 加班失败 & 暂停 ======================== */
-/* ... existing code ... */

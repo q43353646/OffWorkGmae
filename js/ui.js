@@ -1,5 +1,5 @@
 /* ==========================================================================
-   界面渲染、HUD 更新、单行4人横向滑动选人栏、通关/失败结算与操控绑定
+   界面渲染、HUD 更新、北京16区地图总览、单行4人选人栏、结算与操控绑定
    ========================================================================== */
 function showComicPopup(text, variant = '') {
   const layer = document.getElementById('comic-popups');
@@ -25,7 +25,6 @@ function showZoneBanner(text) {
 }
 
 function updateHudUI() {
-  // 兼容默认 3 格与河南少爷突破上限的 4~5 格追击距离
   const gap = typeof state.chaseGap === 'number' ? state.chaseGap : Math.max(0, 3 - state.hits);
   const baseRemain = Math.max(0, Math.min(3, gap));
   const baseLost = 3 - baseRemain;
@@ -98,17 +97,25 @@ function triggerVictoryStage() {
   audio.victory();
   hideAllScreens();
 
+  const curLv = LEVELS[state.level - 1] || LEVELS[0];
+  const nextRegionIdx = curLv.regionIndex + 1;
+  const hadNextRegionUnlocked = nextRegionIdx < REGIONS.length ? isRegionUnlocked(nextRegionIdx, true) : true;
+
   const stars = state.hits === 0 ? 3 : (state.hits === 1 ? 2 : 1);
   saveData.stars[state.level] = Math.max(saveData.stars[state.level] || 0, stars);
-  if (state.level >= saveData.unlockedLevel && state.level < 36) {
-    saveData.unlockedLevel = state.level + 1;
+
+  const newlyUnlockedRegion = (nextRegionIdx < REGIONS.length && !hadNextRegionUnlocked && isRegionUnlocked(nextRegionIdx, true))
+    ? REGIONS[nextRegionIdx]
+    : null;
+
+  if (newlyUnlockedRegion) {
+    saveData.selectedRegionId = newlyUnlockedRegion.id;
   }
-  saveData.unlockedChapter = Math.max(
-    saveData.unlockedChapter || 0,
-    Math.floor((saveData.unlockedLevel - 1) / 6)
-  );
-  saveData.lastPlayedLevel = saveData.unlockedLevel;
-  saveData.lastPlayedChapter = Math.floor((saveData.unlockedLevel - 1) / 6);
+
+  const nextLevelNum = Math.min(LEVELS.length, state.level + 1);
+  const nextLv = LEVELS[nextLevelNum - 1] || curLv;
+  saveData.lastPlayedLevel = nextLevelNum;
+  saveData.lastPlayedChapter = nextLv.regionIndex;
   saveData.totalCoins += state.coins;
   writeSave();
 
@@ -137,8 +144,29 @@ function triggerVictoryStage() {
   document.getElementById('stage-coins').textContent = state.coins;
   document.getElementById('stage-score').textContent = state.score;
   document.getElementById('stage-combo').textContent = state.combo;
-  document.getElementById('stage-next-btn').textContent =
-    state.level < 36 ? `第${state.level + 1}关 >` : '再刷第36关';
+
+  const unlockNotice = document.getElementById('stage-unlock-notice');
+  if (unlockNotice) {
+    if (newlyUnlockedRegion) {
+      unlockNotice.textContent = `🎉 已通关${curLv.regionName}！解锁新地图：${newlyUnlockedRegion.name}！`;
+      unlockNotice.classList.add('show');
+    } else if (state.level >= LEVELS.length) {
+      unlockNotice.textContent = '🏆 恭喜！北京16区全部制霸，准点下班之王！';
+      unlockNotice.classList.add('show');
+    } else {
+      unlockNotice.textContent = '';
+      unlockNotice.classList.remove('show');
+    }
+  }
+
+  const nextBtn = document.getElementById('stage-next-btn');
+  if (state.level >= LEVELS.length) {
+    nextBtn.textContent = '再战终极关';
+  } else if (nextLv.regionIndex !== curLv.regionIndex) {
+    nextBtn.textContent = `前往${nextLv.regionShortName} >`;
+  } else {
+    nextBtn.textContent = `${nextLv.regionShortName} 第${nextLv.stageInRegion}关 >`;
+  }
   document.getElementById('victory-stage-ui').classList.add('show');
 }
 
@@ -253,12 +281,10 @@ function ensureCharTabsCarousel() {
   viewport.appendChild(tabs);
   shell.append(leftBtn, viewport, rightBtn);
 
-  // 阻止横向滑动栏的触控/指针事件冒泡到 3D 画布，避免与人物 360° 旋转冲突
   shell.addEventListener('pointerdown', (e) => e.stopPropagation());
   shell.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
   shell.addEventListener('touchmove', (e) => e.stopPropagation(), { passive: true });
 
-  // 点击左右箭头平滑滚动（每次约滚动 2 个卡片宽度）
   const scrollByStep = (dir) => {
     audio.unlock();
     audio.click();
@@ -268,7 +294,6 @@ function ensureCharTabsCarousel() {
   leftBtn.addEventListener('click', () => scrollByStep(-1));
   rightBtn.addEventListener('click', () => scrollByStep(1));
 
-  // 桌面端鼠标横向拖拽滚动（不干扰点击选人）
   tabs.addEventListener('mousedown', (e) => {
     if (e.button !== 0) return;
     charTabsCarousel.dragActive = true;
@@ -301,7 +326,6 @@ function ensureCharTabsCarousel() {
   };
   window.addEventListener('mouseup', endMouseDrag);
 
-  // 鼠标滚轮支持直接横向滑动列表
   tabs.addEventListener('wheel', (e) => {
     if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && tabs.scrollWidth > tabs.clientWidth + 2) {
       e.preventDefault();
@@ -512,8 +536,10 @@ function showMainMenu() {
   const totalStars = Object.values(saveData.stars).reduce((a, b) => a + b, 0);
   const cleared = Object.keys(saveData.stars).length;
   document.getElementById('menu-stars').textContent = totalStars;
+  const starsTotalEl = document.getElementById('menu-stars-total');
+  if (starsTotalEl) starsTotalEl.textContent = TOTAL_STARS;
   document.getElementById('menu-coins').textContent = saveData.totalCoins;
-  document.getElementById('menu-progress').textContent = `${cleared}/36`;
+  document.getElementById('menu-progress').textContent = `${cleared}/${TOTAL_LEVELS}`;
   document.getElementById('menu-endless-score').textContent = saveData.bestEndlessScore;
   document.getElementById('menu-endless-dist').textContent = `${saveData.bestEndlessDist}m`;
 
@@ -523,6 +549,13 @@ function showMainMenu() {
   av.src = portraitMap[curChar.id] || '';
   document.getElementById('menu-char-name').textContent = curChar.name;
   document.getElementById('menu-char-skill').textContent = `技能【${curChar.skillName}】${curChar.mechTag}`;
+
+  const curRegionIdx = getRegionIndexById(saveData.selectedRegionId);
+  const curRegion = getRegionByIndex(isRegionUnlocked(curRegionIdx) ? curRegionIdx : getHighestUnlockedRegionIndex(false));
+  const regionChip = document.getElementById('menu-region-chip');
+  if (regionChip && curRegion) {
+    regionChip.textContent = `📍 ${curRegion.name}`;
+  }
 
   const npcGrid = document.getElementById('menu-npc-preview-grid');
   npcGrid.innerHTML = '';
@@ -599,7 +632,6 @@ function renderCharSelectUI(animateSwitch = false) {
     tabs.appendChild(btn);
   });
 
-  // 保持当前滚动位置，再平滑将选中项滚入可视区并刷新左右箭头状态
   tabs.scrollLeft = prevScrollLeft;
   requestAnimationFrame(() => {
     scrollActiveCharTabIntoView(activeBtn, !animateSwitch);
@@ -644,11 +676,145 @@ function renderNpcCodexUI() {
   });
 }
 
+/* ==========================================================================
+   北京 16 区「地图总览」：欧美漫画风交互矢量地图 + 难度展示 + 选图与闯关
+   ========================================================================== */
+let mapViewRegionIdx = 0;
+
 function showRoadmap() {
   hideAllScreens();
   state.phase = 'roadmap';
+  const curIdx = getRegionIndexById(saveData.selectedRegionId);
+  mapViewRegionIdx = isRegionUnlocked(curIdx) ? curIdx : getHighestUnlockedRegionIndex(false);
   renderRoadmapUI();
   document.getElementById('level-select-ui').classList.add('show');
+}
+
+function selectMapRegion(regionIdx, fromUserClick = false) {
+  const idx = (regionIdx + REGIONS.length) % REGIONS.length;
+  mapViewRegionIdx = idx;
+  const region = REGIONS[idx];
+  const unlocked = isRegionUnlocked(idx);
+
+  if (fromUserClick) {
+    audio.unlock();
+    audio.click();
+    if (unlocked) {
+      saveData.selectedRegionId = region.id;
+      writeSave();
+      showToast(`已切换地图：${region.name}（难度 ${region.order}/16）`);
+    } else {
+      const prevRegion = REGIONS[idx - 1];
+      showToast(`🔒 通关【${prevRegion ? prevRegion.name : '上一区'}】后解锁${region.name}`);
+    }
+  }
+  renderRoadmapUI();
+}
+
+function buildBeijingMapSvg(selectedIdx) {
+  const geo = BEIJING_MAP_GEO;
+  const unlockedPts = [];
+  const shadowPolys = [];
+  const districtGroups = [];
+  let selectedHaloHtml = '';
+
+  REGIONS.forEach((region, idx) => {
+    const g = geo.districts[region.id];
+    if (!g) return;
+
+    const unlocked = isRegionUnlocked(idx);
+    const clearedCount = getRegionClearedCount(idx);
+    const totalCount = region.levels.length;
+    const cleared = clearedCount >= totalCount;
+    const isSelected = idx === selectedIdx;
+    const isCompact = !!g.compact;
+
+    shadowPolys.push(`<polygon points="${g.points}" />`);
+
+    if (unlocked) {
+      unlockedPts.push(`${g.labelX},${g.labelY}`);
+    }
+
+    const fillColor = unlocked ? region.mapColor : '#ced4da';
+    const overlayPattern = unlocked ? 'url(#bj-comic-dots)' : 'url(#bj-locked-hatch)';
+    const strokeColor = unlocked ? '#1a1a1a' : '#6c757d';
+    const strokeW = isSelected ? 4.2 : (unlocked ? 3.1 : 2.5);
+    const displayName = isCompact ? region.shortName : region.name;
+    const countText = unlocked ? `${clearedCount}/${totalCount}关` : `${totalCount}关`;
+    const nameFontSize = isCompact ? 13 : 16.5;
+    const subFontSize = isCompact ? 10 : 11.5;
+
+    // 难度序号小圆标坐标（贴近标签顶部，紧凑区再微调避免出界）
+    const badgeY = g.labelY - (isCompact ? 19 : 22);
+    const badgeR = isCompact ? 8.5 : 10;
+    const badgeFill = cleared ? '#2f9e44' : (unlocked ? '#ff922b' : '#868e96');
+    const badgeText = cleared ? '✓' : String(region.order);
+
+    // 未解锁锁头标记（灰色区域直观展示未解锁状态）
+    const lockTagHtml = !unlocked
+      ? `<g class="bj-lock-tag" transform="translate(${g.labelX + (isCompact ? 14 : 24)}, ${badgeY - 1})">
+           <rect x="-8" y="-8" width="16" height="16" rx="4" fill="#495057" stroke="#1a1a1a" stroke-width="1.6" />
+           <path d="M-3.5,-1 V-3.4 A3.5,3.5 0 0,1 3.5,-3.4 V-1" fill="none" stroke="#fff9db" stroke-width="1.7" stroke-linecap="round" />
+           <rect x="-4.5" y="-1.2" width="9" height="6.8" rx="1.5" fill="#ffd43b" stroke="#1a1a1a" stroke-width="1.1" />
+         </g>`
+      : (cleared
+        ? `<text x="${g.labelX + (isCompact ? 14 : 24)}" y="${badgeY + 4}" text-anchor="middle" font-size="13" fill="#fcc419" stroke="#1a1a1a" stroke-width="2.4" paint-order="stroke">★</text>`
+        : '');
+
+    districtGroups.push(`
+      <g class="bj-district ${unlocked ? 'unlocked' : 'locked'} ${cleared ? 'cleared' : ''} ${isSelected ? 'selected' : ''}"
+         data-region-idx="${idx}" role="button" tabindex="0" aria-label="${region.name} ${countText} ${unlocked ? '已解锁' : '未解锁'}">
+        <polygon class="bj-poly-fill" points="${g.points}" fill="${fillColor}" stroke="${strokeColor}" stroke-width="${strokeW}" stroke-linejoin="round" />
+        <polygon class="bj-poly-tex" points="${g.points}" fill="${overlayPattern}" pointer-events="none" />
+        <g class="bj-label-group" pointer-events="none">
+          <circle cx="${g.labelX}" cy="${badgeY}" r="${badgeR}" fill="${badgeFill}" stroke="#1a1a1a" stroke-width="2" />
+          <text x="${g.labelX}" y="${badgeY + (isCompact ? 3.5 : 4)}" text-anchor="middle" font-size="${isCompact ? 9.5 : 10.5}" font-weight="900" fill="#ffffff">${badgeText}</text>
+          ${lockTagHtml}
+          <text class="bj-name-text ${unlocked ? '' : 'is-locked'}" x="${g.labelX}" y="${g.labelY + 4}" text-anchor="middle" font-size="${nameFontSize}">${displayName}</text>
+          <text class="bj-count-text ${unlocked ? '' : 'is-locked'}" x="${g.labelX}" y="${g.labelY + (isCompact ? 17 : 20)}" text-anchor="middle" font-size="${subFontSize}">${countText}</text>
+        </g>
+      </g>
+    `);
+
+    if (isSelected) {
+      selectedHaloHtml = `
+        <g class="bj-selected-overlay" pointer-events="none">
+          <polygon class="bj-halo-outer" points="${g.points}" fill="none" stroke="#ffd43b" stroke-width="7.5" stroke-linejoin="round" />
+          <polygon class="bj-halo-inner" points="${g.points}" fill="none" stroke="#1a1a1a" stroke-width="3.2" stroke-linejoin="round" stroke-dasharray="9 5" />
+        </g>
+      `;
+    }
+  });
+
+  const routeLineHtml = unlockedPts.length >= 2
+    ? `<polyline class="bj-unlock-trail" points="${unlockedPts.join(' ')}" fill="none" stroke="#1a1a1a" stroke-width="4.5" stroke-dasharray="8 6" stroke-linecap="round" stroke-linejoin="round" opacity="0.35" pointer-events="none" />
+       <polyline class="bj-unlock-trail-top" points="${unlockedPts.join(' ')}" fill="none" stroke="#ffd43b" stroke-width="2.2" stroke-dasharray="8 6" stroke-linecap="round" stroke-linejoin="round" opacity="0.85" pointer-events="none" />`
+    : '';
+
+  return `
+    <svg class="bj-map-svg" viewBox="${geo.viewBox}" preserveAspectRatio="xMidYMid meet" aria-label="北京市16区漫画地图">
+      <defs>
+        <pattern id="bj-comic-dots" width="9" height="9" patternUnits="userSpaceOnUse">
+          <circle cx="3" cy="3" r="1.25" fill="#1a1a1a" opacity="0.09" />
+        </pattern>
+        <pattern id="bj-locked-hatch" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+          <line x1="0" y1="0" x2="0" y2="10" stroke="#495057" stroke-width="2.2" opacity="0.22" />
+        </pattern>
+      </defs>
+      <!-- 美漫风格粗黑整图投影 -->
+      <g class="bj-map-shadow" transform="translate(6, 7)" fill="#1a1a1a" opacity="0.88">
+        ${shadowPolys.join('')}
+      </g>
+      <!-- 16个独立可交互行政区 -->
+      <g class="bj-districts-layer">
+        ${districtGroups.join('')}
+      </g>
+      <!-- 已解锁区域推进虚线轨迹 -->
+      ${routeLineHtml}
+      <!-- 当前选中区域顶层高亮边框 -->
+      ${selectedHaloHtml}
+    </svg>
+  `;
 }
 
 function renderRoadmapUI() {
@@ -657,48 +823,113 @@ function renderRoadmapUI() {
   toggleBtn.classList.toggle('btn-green', saveData.previewAllLevels);
   toggleBtn.classList.toggle('btn-cream', !saveData.previewAllLevels);
 
+  const unlockedRegionsCount = getUnlockedRegionCount(false);
+  const summaryEl = document.getElementById('map-unlocked-summary');
+  if (summaryEl) {
+    summaryEl.textContent = saveData.previewAllLevels
+      ? `试玩全开 · 真实 ${unlockedRegionsCount}/${REGIONS.length}区`
+      : `已解锁 ${unlockedRegionsCount}/${REGIONS.length}区`;
+  }
+
+  // 1. 渲染交互式北京 16 区漫画地图
+  const mapStage = document.getElementById('bj-map-stage');
+  if (mapStage) {
+    mapStage.innerHTML = buildBeijingMapSvg(mapViewRegionIdx);
+    mapStage.querySelectorAll('.bj-district').forEach((node) => {
+      node.addEventListener('click', () => {
+        const idx = parseInt(node.getAttribute('data-region-idx'), 10);
+        if (!Number.isNaN(idx)) selectMapRegion(idx, true);
+      });
+    });
+  }
+
+  // 2. 渲染当前选中区域的难度与状态栏
+  const region = REGIONS[mapViewRegionIdx] || REGIONS[0];
+  const unlocked = isRegionUnlocked(mapViewRegionIdx);
+  const clearedCount = getRegionClearedCount(mapViewRegionIdx);
+  const totalCount = region.levels.length;
+  const cleared = clearedCount >= totalCount;
+  const isCurrentActiveMap = saveData.selectedRegionId === region.id;
+
+  const orderPill = document.getElementById('region-order-pill');
+  const nameEl = document.getElementById('region-detail-name');
+  const statusPill = document.getElementById('region-status-pill');
+  const areaSub = document.getElementById('region-area-sub');
+  const diffBadge = document.getElementById('region-diff-badge');
+  const lockBanner = document.getElementById('region-lock-banner');
+
+  if (orderPill) orderPill.textContent = `难度 ${region.order}/${REGIONS.length}`;
+  if (nameEl) nameEl.textContent = region.name;
+  if (areaSub) areaSub.textContent = `${region.area} · ${clearedCount}/${totalCount}关`;
+
+  if (diffBadge) {
+    const starsStr = '★'.repeat(region.difficultyStars) + '☆'.repeat(5 - region.difficultyStars);
+    diffBadge.textContent = `${starsStr} ${region.difficultyLabel}`;
+    diffBadge.className = `region-diff-badge diff-lv-${region.difficultyStars}`;
+  }
+
+  if (statusPill) {
+    statusPill.className = 'region-status-pill';
+    if (!unlocked) {
+      statusPill.textContent = '🔒 未解锁';
+      statusPill.classList.add('locked');
+    } else if (cleared) {
+      statusPill.textContent = isCurrentActiveMap ? '✓ 已通关 · 当前' : '✓ 已通关';
+      statusPill.classList.add('cleared');
+    } else if (isCurrentActiveMap) {
+      statusPill.textContent = '📍 当前地图';
+      statusPill.classList.add('active');
+    } else {
+      statusPill.textContent = '已解锁';
+      statusPill.classList.add('unlocked');
+    }
+  }
+
+  if (lockBanner) {
+    if (!unlocked && mapViewRegionIdx > 0) {
+      const prevRegion = REGIONS[mapViewRegionIdx - 1];
+      lockBanner.textContent = `🔒 需先通关【${prevRegion.name}】全部${prevRegion.levels.length}关解锁本区（右上角可开全关试玩）`;
+      lockBanner.classList.add('show');
+    } else {
+      lockBanner.textContent = '';
+      lockBanner.classList.remove('show');
+    }
+  }
+
+  // 3. 渲染当前选中区域的关卡列表
   const container = document.getElementById('roadmap-scroll');
   container.innerHTML = '';
+  const regionLevels = getLevelsByRegionIndex(mapViewRegionIdx);
 
-  CHAPTER_THEMES.forEach((ch) => {
-    const block = document.createElement('div');
-    block.className = 'chapter-block';
-    block.innerHTML = `
-      <div class="chapter-head">
-        <div class="chapter-title">${ch.name}</div>
-        <div class="chapter-tag">${ch.area}</div>
+  regionLevels.forEach((lv) => {
+    const lvUnlocked = isLevelUnlocked(lv.num);
+    const stars = saveData.stars[lv.num] || 0;
+    const row = document.createElement('div');
+    row.className = 'level-row' + (lvUnlocked ? '' : ' locked');
+    row.innerHTML = `
+      <div class="lvl-num-badge">${region.order}-${lv.stageInRegion}</div>
+      <div class="lvl-meta">
+        <div class="lvl-name">${lv.title}</div>
+        <div class="lvl-sub">拦路：${NPCS[lv.npcId].name} · 跑道 ${lv.length}m · 速 ${lv.speed.toFixed(1)}</div>
       </div>
+      <div class="lvl-stars">${lvUnlocked ? ('★'.repeat(stars) + '☆'.repeat(3 - stars)) : '🔒'}</div>
     `;
-    const list = document.createElement('div');
-    list.className = 'level-list';
-
-    LEVELS.filter((lv) => lv.chapter === ch.id).forEach((lv) => {
-      const unlocked = saveData.previewAllLevels || lv.num <= saveData.unlockedLevel;
-      const stars = saveData.stars[lv.num] || 0;
-      const row = document.createElement('div');
-      row.className = 'level-row' + (unlocked ? '' : ' locked');
-      row.innerHTML = `
-        <div class="lvl-num-badge">${String(lv.num).padStart(2, '0')}</div>
-        <div class="lvl-meta">
-          <div class="lvl-name">${lv.title}</div>
-          <div class="lvl-sub">拦路：${NPCS[lv.npcId].name} · 跑道 ${lv.length}m</div>
-        </div>
-        <div class="lvl-stars">${unlocked ? ('★'.repeat(stars) + '☆'.repeat(3 - stars)) : '🔒'}</div>
-      `;
-      row.addEventListener('click', () => {
-        audio.unlock();
-        if (!unlocked) {
-          showToast('通关前一关或开启右上角「全关试玩」');
-          return;
+    row.addEventListener('click', () => {
+      audio.unlock();
+      if (!lvUnlocked) {
+        if (!unlocked && mapViewRegionIdx > 0) {
+          showToast(`请先通关【${REGIONS[mapViewRegionIdx - 1].name}】解锁本区`);
+        } else {
+          showToast('请先通关本区域前一关或开启「全关试玩」');
         }
-        audio.click();
-        launchLevel(lv.num);
-      });
-      list.appendChild(row);
+        return;
+      }
+      audio.click();
+      saveData.selectedRegionId = region.id;
+      writeSave();
+      launchLevel(lv.num);
     });
-
-    block.appendChild(list);
-    container.appendChild(block);
+    container.appendChild(row);
   });
 }
 
@@ -717,7 +948,6 @@ function moveLane(dir) {
 function performJump() {
   if (state.phase !== 'running') return;
   if (state.skillActive && saveData.selectedChar === 'xiaojiao') return;
-  // 河南少爷驾驶黑色沃尔沃期间禁止跳跃
   if (state.skillActive && saveData.selectedChar === 'henanshaoye') {
     state.jumpBufferTimer = 0;
     if ((state.volvoBlockedTipTimer || 0) <= 0) {
@@ -740,7 +970,6 @@ function performJump() {
 function performSlide() {
   if (state.phase !== 'running') return;
   if (state.skillActive && saveData.selectedChar === 'xiaojiao') return;
-  // 河南少爷驾驶黑色沃尔沃期间禁止滑铲
   if (state.skillActive && saveData.selectedChar === 'henanshaoye') {
     state.slideTimer = 0;
     if ((state.volvoBlockedTipTimer || 0) <= 0) {
@@ -776,7 +1005,7 @@ function bindInputs() {
   });
   document.getElementById('btn-quick-play').addEventListener('click', () => {
     audio.unlock(); audio.click();
-    launchLevel(saveData.unlockedLevel);
+    launchLevel(getQuickPlayLevel());
   });
   document.getElementById('btn-endless-mode').addEventListener('click', () => {
     audio.unlock(); audio.click();
@@ -799,6 +1028,14 @@ function bindInputs() {
     showNpcCodex('jingjie');
   });
 
+  const menuRegionChip = document.getElementById('menu-region-chip');
+  if (menuRegionChip) {
+    menuRegionChip.addEventListener('click', () => {
+      audio.unlock(); audio.click();
+      showRoadmap();
+    });
+  }
+
   document.getElementById('char-back-btn').addEventListener('click', () => { audio.click(); showMainMenu(); });
   document.getElementById('char-confirm-btn').addEventListener('click', () => { audio.click(); showMainMenu(); });
   document.getElementById('codex-back-btn').addEventListener('click', () => { audio.click(); showMainMenu(); });
@@ -809,6 +1046,15 @@ function bindInputs() {
     writeSave();
     renderRoadmapUI();
   });
+
+  const regionPrevBtn = document.getElementById('region-prev-btn');
+  const regionNextBtn = document.getElementById('region-next-btn');
+  if (regionPrevBtn) {
+    regionPrevBtn.addEventListener('click', () => selectMapRegion(mapViewRegionIdx - 1, true));
+  }
+  if (regionNextBtn) {
+    regionNextBtn.addEventListener('click', () => selectMapRegion(mapViewRegionIdx + 1, true));
+  }
 
   document.getElementById('cutscene-dialog-box').addEventListener('click', advanceCutscene);
   document.getElementById('cutscene-skip-btn').addEventListener('click', () => {
@@ -830,7 +1076,7 @@ function bindInputs() {
   document.getElementById('stage-roadmap-btn').addEventListener('click', () => { audio.click(); showRoadmap(); });
   document.getElementById('stage-next-btn').addEventListener('click', () => {
     audio.click();
-    launchLevel(Math.min(36, state.level + 1));
+    launchLevel(Math.min(LEVELS.length, state.level + 1));
   });
   document.getElementById('fail-menu-btn').addEventListener('click', () => { audio.click(); showMainMenu(); });
   document.getElementById('fail-retry-btn').addEventListener('click', () => {
@@ -865,7 +1111,6 @@ function bindInputs() {
   const shell = document.getElementById('app-shell');
   const canvas = document.getElementById('game-canvas');
 
-  // 展示界面（主菜单 / 选人 / NPC图鉴）支持横向 360° 拖拽自由旋转角色
   canvas.addEventListener('pointerdown', (e) => {
     if (!isShowcasePhase() || !showcaseObj) return;
     if (state.phase === 'char_select' && charSwitchState.entering) return;

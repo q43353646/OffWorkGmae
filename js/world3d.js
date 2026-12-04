@@ -1,5 +1,5 @@
 /* ==========================================================================
-   3D 场景初始化、走廊环境、主题换肤、障碍物与金币工厂
+   3D 场景初始化、走廊环境、北京16区主题换肤、障碍物与金币工厂
    ========================================================================== */
 let scene, camera, renderer;
 let runnerGroup, showcaseGroup, stageGroup, overtimeGroup;
@@ -138,7 +138,7 @@ function applyChapterTheme(chapterIdx, instant = false) {
   ceilMeshMat.color.setHex(th.ceilHex);
   trimMeshMat.color.setHex(th.trimHex);
   const propColors = [0x8d5524, 0x6c757d, 0xc97a3a, 0x2b2d42, 0x40c057, 0x495057];
-  sidePropMat.color.setHex(propColors[chapterIdx % propColors.length]);
+  sidePropMat.color.setHex(th.propHex !== undefined ? th.propHex : propColors[chapterIdx % propColors.length]);
   if (instant) {
     scene.background.copy(state.targetBg);
     scene.fog.color.copy(state.targetBg);
@@ -181,7 +181,8 @@ function buildOvertimeStage() {
 
 function buildChapterObstacle(chapterIdx, kind) {
   const g = new THREE.Group();
-  const ch = chapterIdx % CHAPTER_THEMES.length;
+  const th = CHAPTER_THEMES[chapterIdx % CHAPTER_THEMES.length];
+  const ch = (th && typeof th.obstacleStyleIdx === 'number') ? (th.obstacleStyleIdx % 6) : (chapterIdx % 6);
 
   if (kind === 'low') {
     if (ch === 0) {
