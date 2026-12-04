@@ -1,11 +1,131 @@
 /* ==========================================================================
-   渲染主循环与启动入口
+   渲染主循环、新角色头像兜底、沃尔沃操作拦截与启动入口
    ========================================================================== */
 function shortestAngleDiff(from, to) {
   let diff = (to - from) % (Math.PI * 2);
   if (diff > Math.PI) diff -= Math.PI * 2;
   if (diff < -Math.PI) diff += Math.PI * 2;
   return diff;
+}
+
+/**
+ * 为新增角色“河南少爷”提供自动同目录图片加载（hnsy.png / hnsy.jpg）与手绘漫画兜底头像
+ */
+function ensureHenanShaoyePortrait() {
+  if (typeof portraitMap === 'undefined' || portraitMap.henanshaoye) return;
+
+  // 1. 先绘制一份高清 Q 版少爷漫画兜底头像，确保任何时候不裂图
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+
+  // 酷黑金边框波普底
+  ctx.fillStyle = '#fff3bf';
+  ctx.fillRect(0, 0, 256, 256);
+  ctx.fillStyle = '#ffd43b';
+  for (let x = 16; x < 256; x += 28) {
+    for (let y = 16; y < 256; y += 28) {
+      ctx.beginPath();
+      ctx.arc(x, y, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // 黑西装外套 + 白内搭
+  ctx.fillStyle = '#1f242d';
+  ctx.strokeStyle = '#1a1a1a';
+  ctx.lineWidth = 7;
+  ctx.beginPath();
+  ctx.roundRect ? ctx.roundRect(52, 184, 152, 86, 36) : ctx.rect(52, 184, 152, 86);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.moveTo(106, 186);
+  ctx.lineTo(150, 186);
+  ctx.lineTo(136, 256);
+  ctx.lineTo(120, 256);
+  ctx.closePath();
+  ctx.fill();
+
+  // 头部与酷炫墨镜
+  ctx.fillStyle = '#ffe0c2';
+  ctx.beginPath();
+  ctx.arc(128, 122, 64, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // 帅气背头短发
+  ctx.fillStyle = '#1d1b1a';
+  ctx.beginPath();
+  ctx.arc(128, 102, 66, Math.PI * 1.04, Math.PI * 1.96);
+  ctx.quadraticCurveTo(180, 62, 128, 52);
+  ctx.quadraticCurveTo(78, 60, 62, 102);
+  ctx.fill();
+  ctx.stroke();
+
+  // 墨镜 + 高光
+  ctx.fillStyle = '#111318';
+  ctx.fillRect(82, 104, 40, 24);
+  ctx.fillRect(134, 104, 40, 24);
+  ctx.fillRect(120, 110, 16, 6);
+  ctx.fillStyle = '#74c0fc';
+  ctx.fillRect(88, 109, 12, 5);
+  ctx.fillRect(140, 109, 12, 5);
+
+  // 自信微笑
+  ctx.strokeStyle = '#1a1a1a';
+  ctx.lineWidth = 5;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.arc(128, 146, 14, 0.15 * Math.PI, 0.85 * Math.PI);
+  ctx.stroke();
+
+  portraitMap.henanshaoye = canvas.toDataURL('image/png');
+
+  // 2. 自动尝试加载同目录下 hnsy.png / hnsy.jpg，加载成功后实时替换所有头像槽
+  const candidates = ['./hnsy.png', './hnsy.jpg', './img/hnsy.png', './images/hnsy.png'];
+  let idx = 0;
+  const tryLoad = () => {
+    if (idx >= candidates.length) return;
+    const img = new Image();
+    img.onload = () => {
+      portraitMap.henanshaoye = candidates[idx];
+      document.querySelectorAll('img[data-portrait-id="henanshaoye"]').forEach((el) => {
+        el.src = portraitMap.henanshaoye;
+      });
+    };
+    img.onerror = () => {
+      idx++;
+      tryLoad();
+    };
+    img.src = candidates[idx];
+  };
+  tryLoad();
+}
+
+/**
+ * 拦截全局 performJump：河南少爷驾驶黑色沃尔沃期间无法跳跃
+ */
+function installVehicleInputGuard() {
+  if (typeof window.performJump === 'function' && !window.performJump._volvoGuarded) {
+    const origPerformJump = window.performJump;
+    const guardedJump = function (...args) {
+      if (typeof isVehicleDriving === 'function' && isVehicleDriving()) {
+        state.jumpBufferTimer = 0;
+        if (state.volvoBlockedTipTimer <= 0) {
+          state.volvoBlockedTipTimer = 0.9;
+          if (typeof showComicPopup === 'function') showComicPopup('黑色沃尔沃不能起跳！');
+        }
+        return;
+      }
+      return origPerformJump.apply(this, args);
+    };
+    guardedJump._volvoGuarded = true;
+    window.performJump = guardedJump;
+  }
 }
 
 function animateShowcaseActor(actor, animState, dt, nowSec, extra) {
@@ -170,8 +290,10 @@ window.onload = function () {
   try {
     loadSave();
     initAllPortraits();
+    ensureHenanShaoyePortrait();
     initThree();
     bindInputs();
+    installVehicleInputGuard();
     showMainMenu();
     requestAnimationFrame(animate);
   } catch (err) {

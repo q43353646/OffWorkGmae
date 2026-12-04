@@ -99,6 +99,22 @@ html, body {
   100% { transform: rotate(12deg) scale(1); }
 }
 
+/* 雯雯【冷静分析】子弹时间专注滤镜 */
+#focus-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 6;
+  opacity: 0;
+  background: radial-gradient(circle at 50% 48%, rgba(116, 192, 252, 0.04) 44%, rgba(28, 126, 214, 0.38) 100%);
+  box-shadow: inset 0 0 38px rgba(51, 154, 240, 0.55);
+  transition: opacity 0.25s ease;
+}
+
+#focus-vignette.active {
+  opacity: 1;
+}
+
 /* 受击警报红框 */
 #danger-vignette {
   position: absolute;
@@ -549,6 +565,22 @@ html, body {
   line-height: 1.05;
 }
 
+/* 河南少爷 4~5 格扩展追击距离徽标 */
+.extra-gap-badge {
+  display: inline-block;
+  margin-left: 3px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #228be6;
+  color: #ffffff;
+  border: 2px solid #1a1a1a;
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 1.35;
+  vertical-align: middle;
+  box-shadow: 1px 1px 0 #1a1a1a;
+}
+
 /* ======================== 2. 角色选择 Character Select ======================== */
 #char-select-ui {
   position: absolute;
@@ -626,16 +658,122 @@ html, body {
   gap: 8px;
 }
 
-.char-tabs {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
+/* 单行一页展示4人 · 左右两侧箭头 + 横向滑动容器（无文案提示） */
+.char-tabs-shell {
+  display: flex;
+  align-items: center;
   gap: 6px;
 }
 
+.char-scroll-arrow {
+  width: 28px;
+  height: 52px;
+  border-radius: 12px;
+  border: 3px solid #1a1a1a;
+  background: linear-gradient(180deg, #ffe066 0%, #fcc419 100%);
+  color: #1a1a1a;
+  font-size: 20px;
+  font-weight: 900;
+  line-height: 1;
+  box-shadow: 2.5px 3px 0 #1a1a1a;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.08s ease, opacity 0.16s ease, box-shadow 0.08s ease;
+}
+
+.char-scroll-arrow.hidden {
+  display: none;
+}
+
+.char-scroll-arrow:active:not(:disabled) {
+  transform: translate(1.5px, 1.5px);
+  box-shadow: 1px 1.5px 0 #1a1a1a;
+}
+
+.char-scroll-arrow:disabled {
+  opacity: 0.32;
+  cursor: default;
+  background: #e9ecef;
+}
+
+.char-tabs-viewport {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 14px;
+}
+
+/* 左右可继续滑动的柔边渐变提示 */
+.char-tabs-viewport::before,
+.char-tabs-viewport::after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  width: 16px;
+  pointer-events: none;
+  z-index: 4;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+
+.char-tabs-viewport::before {
+  left: 0;
+  background: linear-gradient(90deg, rgba(59, 91, 219, 0.9) 0%, rgba(59, 91, 219, 0) 100%);
+}
+
+.char-tabs-viewport::after {
+  right: 0;
+  background: linear-gradient(270deg, rgba(59, 91, 219, 0.9) 0%, rgba(59, 91, 219, 0) 100%);
+}
+
+.char-tabs-viewport.can-scroll-left::before {
+  opacity: 1;
+}
+
+.char-tabs-viewport.can-scroll-right::after {
+  opacity: 1;
+}
+
+.char-tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 6px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 7px 2px 6px;
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  touch-action: pan-x;
+  cursor: grab;
+}
+
+.char-tabs.dragging {
+  cursor: grabbing;
+  scroll-snap-type: none;
+}
+
+.char-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+/* 精确计算：单行一页完整展示 4 个卡片（3 个 6px 间距 = 18px） */
 .char-tab {
+  flex: 0 0 calc((100% - 18px) / 4);
+  min-width: calc((100% - 18px) / 4);
+  max-width: calc((100% - 18px) / 4);
+  scroll-snap-align: start;
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 3px;
   background: #fff9db;
   border: 3px solid #1a1a1a;
@@ -643,7 +781,7 @@ html, body {
   box-shadow: 2px 2px 0 #1a1a1a;
   padding: 5px 2px;
   cursor: pointer;
-  transition: transform 0.1s ease;
+  transition: transform 0.1s ease, background 0.12s ease;
 }
 
 .char-tab.active {
@@ -659,12 +797,18 @@ html, body {
   border: 2.5px solid #1a1a1a;
   background: #fff;
   object-fit: cover;
+  pointer-events: none;
 }
 
 .char-tab span {
   font-size: 11px;
   font-weight: 900;
   color: #1a1a1a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+  pointer-events: none;
 }
 
 .char-detail-card {
@@ -1298,7 +1442,7 @@ html, body {
   to { transform: scale(1.08); }
 }
 
-/* 漫画飘字层 */
+/* 漫画飘字层（同时兼容 .comic-pop 与 .comic-popup） */
 #comic-popups {
   position: absolute;
   inset: 0;
@@ -1307,7 +1451,8 @@ html, body {
   overflow: hidden;
 }
 
-.comic-pop {
+.comic-pop,
+.comic-popup {
   position: absolute;
   left: 50%;
   top: 40%;
@@ -1320,18 +1465,23 @@ html, body {
   animation: popUpAnim 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-.comic-pop.big {
-  font-size: 34px;
+.comic-pop.big,
+.comic-popup.big {
+  font-size: 26px;
   color: #ff6b6b;
   background: #ffd43b;
   padding: 6px 16px;
   border: 4px solid #1a1a1a;
   border-radius: 16px;
   box-shadow: 5px 5px 0 #1a1a1a;
+  max-width: 92%;
+  white-space: normal;
+  text-align: center;
 }
 
-.comic-pop.stamp {
-  font-size: 30px;
+.comic-pop.stamp,
+.comic-popup.stamp {
+  font-size: 28px;
   color: #2f9e44;
   background: #fff9db;
   padding: 4px 16px;
@@ -1340,10 +1490,25 @@ html, body {
   transform: translate(-50%, -50%) rotate(-12deg);
 }
 
+/* 技能发动弹窗：在原有停留基础上额外延长 1.5 秒 */
+.comic-pop.skill-stay,
+.comic-popup.skill-stay {
+  top: 36%;
+  animation: skillPopupStay 2.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
 @keyframes popUpAnim {
   0% { opacity: 0; transform: translate(-50%, -30%) scale(0.4); }
   25% { opacity: 1; transform: translate(-50%, -55%) scale(1.1); }
   100% { opacity: 0; transform: translate(-50%, -115%) scale(0.95); }
+}
+
+@keyframes skillPopupStay {
+  0% { opacity: 0; transform: translate(-50%, -25%) scale(0.5) rotate(-4deg); }
+  10% { opacity: 1; transform: translate(-50%, -52%) scale(1.1) rotate(-2deg); }
+  16% { opacity: 1; transform: translate(-50%, -50%) scale(1.0) rotate(-2deg); }
+  84% { opacity: 1; transform: translate(-50%, -56%) scale(1.02) rotate(-1.5deg); }
+  100% { opacity: 0; transform: translate(-50%, -95%) scale(0.92) rotate(0deg); }
 }
 
 /* ======================== 6. 通关舞台 & 加班失败 & 暂停 ======================== */
@@ -1478,3 +1643,44 @@ html, body {
   vertical-align: middle;
   filter: drop-shadow(1px 1px 0 #1a1a1a);
 }
+
+/* ... existing code ... */
+.comic-pop.stamp,
+.comic-popup.stamp {
+  font-size: 28px;
+  color: #2f9e44;
+  background: #fff9db;
+  padding: 4px 16px;
+  border: 4px solid #2f9e44;
+  border-radius: 10px;
+  transform: translate(-50%, -50%) rotate(-12deg);
+}
+
+/* 技能发动弹窗：固定在 HUD 下方红框区域，总时长 1.9 秒（降低 1 秒） */
+.comic-pop.skill-stay,
+.comic-popup.skill-stay {
+  top: 23%;
+  left: 50%;
+  max-width: 88%;
+  font-size: 20px;
+  line-height: 1.25;
+  padding: 6px 14px;
+  animation: skillPopupStay 1.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes popUpAnim {
+  0% { opacity: 0; transform: translate(-50%, -30%) scale(0.4); }
+  25% { opacity: 1; transform: translate(-50%, -55%) scale(1.1); }
+  100% { opacity: 0; transform: translate(-50%, -115%) scale(0.95); }
+}
+
+@keyframes skillPopupStay {
+  0% { opacity: 0; transform: translate(-50%, -38%) scale(0.6) rotate(-4deg); }
+  12% { opacity: 1; transform: translate(-50%, -52%) scale(1.08) rotate(-1.5deg); }
+  20% { opacity: 1; transform: translate(-50%, -50%) scale(1.0) rotate(-1.5deg); }
+  80% { opacity: 1; transform: translate(-50%, -52%) scale(1.01) rotate(-1deg); }
+  100% { opacity: 0; transform: translate(-50%, -72%) scale(0.92) rotate(0deg); }
+}
+
+/* ======================== 6. 通关舞台 & 加班失败 & 暂停 ======================== */
+/* ... existing code ... */

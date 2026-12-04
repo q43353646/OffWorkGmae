@@ -1,5 +1,5 @@
 /* ==========================================================================
-   三阶卡通着色器工具 + 2.2 头身 Q版盲盒手办 3D 建模工厂（5位打工人 + 3位BOSS）
+   三阶卡通着色器工具 + 2.2 头身 Q版盲盒手办 3D 建模工厂（6位打工人 + 3位BOSS）
    ========================================================================== */
 const toonCache = new Map();
 const outlineBlackMat = new THREE.MeshBasicMaterial({ color: 0x1a1a1a, side: THREE.BackSide });
@@ -84,8 +84,24 @@ function create3DFaceTexture(mood = 'normal', opts = {}) {
     ctx.beginPath(); ctx.moveTo(298, 192); ctx.quadraticCurveTo(336, 174, 376, 194); ctx.stroke();
   }
 
-  // 眼睛
-  if (mood === 'hurt') {
+  // 眼睛（河南少爷支持酷黑墨镜贴图）
+  if (opts.sunglasses && mood !== 'hurt') {
+    ctx.fillStyle = '#14171f';
+    ctx.strokeStyle = '#090b0f';
+    ctx.lineWidth = 10;
+    ctx.beginPath(); ctx.roundRect(114, 216, 122, 82, 18); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.roundRect(276, 216, 122, 82, 18); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(236, 248); ctx.lineTo(276, 248); ctx.stroke();
+
+    // 墨镜漫画斜高光
+    ctx.fillStyle = 'rgba(116, 192, 252, 0.72)';
+    ctx.beginPath();
+    ctx.moveTo(132, 228); ctx.lineTo(166, 228); ctx.lineTo(144, 286); ctx.lineTo(124, 286);
+    ctx.closePath(); ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(294, 228); ctx.lineTo(328, 228); ctx.lineTo(306, 286); ctx.lineTo(286, 286);
+    ctx.closePath(); ctx.fill();
+  } else if (mood === 'hurt') {
     ctx.strokeStyle = INK;
     ctx.lineWidth = 14;
     [[176, 260], [336, 260]].forEach(([ex, ey]) => {
@@ -333,8 +349,10 @@ function wrapCharacterAPI(base, limbs) {
 
 function buildPlayableCharacter(charId) {
   const fallback = _buildPlayableFallback(charId);
-  if (typeof Xiaohe3D !== 'undefined' && Xiaohe3D.hasModel && Xiaohe3D.hasModel(charId)) {
-    return Xiaohe3D.wrapCharacter(fallback, charId);
+  if (typeof Xiaohe3D !== 'undefined' && typeof Xiaohe3D.wrapCharacter === 'function') {
+    if ((Xiaohe3D.hasModel && Xiaohe3D.hasModel(charId)) || charId === 'henanshaoye') {
+      return Xiaohe3D.wrapCharacter(fallback, charId);
+    }
   }
   return fallback;
 }
@@ -525,6 +543,70 @@ function _buildPlayableFallback(charId) {
     base.bodyPivot.add(top, shawl, skirt);
 
     const limbs = attachStandardLimbs(base.bodyPivot, base.skinMat, crimsonDress, tealSkirt, toonMat(0x2b1d14), true);
+    return wrapCharacterAPI(base, limbs);
+  }
+
+  if (charId === 'henanshaoye') {
+    // 河南少爷专属 Q 版 3D 低模：大背头 + 炫酷黑墨镜 + 黑色高定西装 + 白衬衫 + 金表车钥匙
+    const base = createChibiBase({ sunglasses: true });
+    const blackHair = toonMat(0x1b1a20);
+    const blackSuit = toonMat(0x20252e);
+    const lapelDark = toonMat(0x2e3542);
+    const whiteShirt = toonMat(0xffffff);
+    const goldMat = toonMat(0xfcc419);
+    const shoeBlack = toonMat(0x14161a);
+
+    base.headGroup.add(createClosedHairVolume(blackHair, 0.04));
+
+    // 帅气微挑背头顶部发浪
+    const pompadour = createOutlinedMesh(new THREE.SphereGeometry(0.30, 16, 12), blackHair, 1.035);
+    pompadour.scale.set(1.22, 0.52, 1.08);
+    pompadour.position.set(0.04, 0.37, 0.04);
+    pompadour.rotation.z = -0.10;
+    base.headGroup.add(pompadour);
+
+    // 立体墨镜镜框与镜腿
+    const shadesMat = toonMat(0x12151c);
+    [-0.14, 0.14].forEach((gx) => {
+      const lens = createOutlinedMesh(new THREE.BoxGeometry(0.17, 0.105, 0.03), shadesMat, 1.06);
+      lens.position.set(gx, 0.0, 0.445);
+      base.headGroup.add(lens);
+    });
+    const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.025, 0.03), shadesMat);
+    bridge.position.set(0, 0.015, 0.45);
+    base.headGroup.add(bridge);
+
+    // 黑色修身西装外套 + 白色内搭 + 翻领 + 金色徽章
+    const suit = createLatheOutlined([[0.155, 0.26], [0.215, 0.21], [0.26, 0.0], [0.285, -0.22], [0.245, -0.24]], blackSuit, 1.032, 20);
+    suit.position.y = 0.58;
+    const shirt = new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.22, 0.45, 14, 1, false, -0.46, 0.92), whiteShirt);
+    shirt.position.set(0, 0.58, 0.072);
+    base.bodyPivot.add(suit, shirt);
+
+    [-1, 1].forEach((s) => {
+      const lapel = createOutlinedMesh(new THREE.BoxGeometry(0.075, 0.20, 0.038), lapelDark, 1.05);
+      lapel.position.set(s * 0.115, 0.71, 0.215);
+      lapel.rotation.z = s * -0.22;
+      base.bodyPivot.add(lapel);
+    });
+
+    const goldPin = createOutlinedMesh(new THREE.SphereGeometry(0.026, 10, 8), goldMat, 1.08);
+    goldPin.position.set(0.14, 0.67, 0.245);
+    base.bodyPivot.add(goldPin);
+
+    const limbs = attachStandardLimbs(base.bodyPivot, base.skinMat, blackSuit, blackSuit, shoeBlack, false);
+
+    // 左腕金色名表 + 右手沃尔沃车钥匙小挂件
+    const goldWatch = createOutlinedMesh(new THREE.CylinderGeometry(0.074, 0.074, 0.038, 12), goldMat, 1.06);
+    goldWatch.position.set(-0.02, -0.185, 0);
+    limbs.armL.add(goldWatch);
+
+    const keyFob = createOutlinedMesh(new THREE.BoxGeometry(0.042, 0.072, 0.024), toonMat(0x1a1d24), 1.08);
+    keyFob.position.set(0.02, -0.27, 0.055);
+    const keyRing = createOutlinedMesh(new THREE.TorusGeometry(0.024, 0.006, 6, 12), goldMat, 1.1);
+    keyRing.position.set(0.02, -0.225, 0.055);
+    limbs.armR.add(keyFob, keyRing);
+
     return wrapCharacterAPI(base, limbs);
   }
 

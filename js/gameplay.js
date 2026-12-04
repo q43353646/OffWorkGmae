@@ -1,6 +1,9 @@
 /* ==========================================================================
-   核心状态机、分镜流程、技能机制、追击与跑酷物理循环
+   核心状态机、分镜流程、6角色差异化技能机制、5格追击距离与跑酷物理循环
    ========================================================================== */
+const DEFAULT_CHASE_GAP = (typeof CHASE_DISTANCE_CONFIG !== 'undefined' && CHASE_DISTANCE_CONFIG.defaultGap) || 3;
+const MAX_CHASE_GAP = (typeof CHASE_DISTANCE_CONFIG !== 'undefined' && CHASE_DISTANCE_CONFIG.maxGap) || 5;
+
 const state = {
   phase: 'menu',
   mode: 'level',
@@ -34,6 +37,16 @@ const state = {
   skillDuration: 6.0,
   postSkillInvuln: 0,
 
+  // 技能细分状态
+  pushAnimTimer: 0,          // 小贺：单手随机推开障碍动作计时
+  pushAnimDuration: 0.36,
+  pushSide: 1,               // -1 左手，1 右手
+  yangyuGhostCharges: 0,     // 洋芋：剩余可隐身穿障次数（固定 1 次）
+  volvoCrashed: false,       // 河南少爷：驾驶沃尔沃期间是否撞车
+  volvoBlockedTipTimer: 0,   // 河南少爷：禁跳/禁滑铲提示冷却
+
+  // 追击距离系统（默认 3 格，河南少爷最高可拉到 5 格；hits 始终 >= 0 兼容旧 HUD）
+  chaseGap: DEFAULT_CHASE_GAP,
   hits: 0,
   noHitTimer: 0,
   invulnTimer: 0,
@@ -59,6 +72,89 @@ let bonusScore = 0;
 let camShakeTimer = 0;
 let lastTimeMs = 0;
 
+function getSelectedCharConfig() {
+  return CHARACTERS.find((c) => c.id === saveData.selectedChar) || CHARACTERS[0];
+}
+
+function isVehicleDriving() {
+  return state.phase === 'running' && state.skillActive && saveData.selectedChar === 'henanshaoye';
+}
+
+/**
+ * 所有角色发动技能时使用的顶部横幅漫画弹窗（位于 HUD 下方红框区，总时长 1.9 秒）
+ */
+function showSkillBannerPopup(text, variant = 'big') {
+  const container = document.getElementById('comic-popups');
+  if (!container) {
+    if (typeof showComicPopup === 'function') showComicPopup(text, variant);
+    return;
+  }
+  // 连续触发技能提示时先清理旧横幅，防止红框区文字重叠
+  container.querySelectorAll('.skill-stay').forEach((oldEl) => oldEl.remove());
+
+  const el = document.createElement('div');
+  el.className = `comic-popup ${variant} skill-stay`;
+  el.textContent = text;
+  container.appendChild(el);
+
+  const extraSec = (typeof SKILL_BANNER_CONFIG !== 'undefined' && typeof SKILL_BANNER_CONFIG.extraDuration === 'number')
+    ? SKILL_BANNER_CONFIG.extraDuration
+    : 0.5;
+  const totalMs = Math.max(800, 1400 + extraSec * 1000); // 1.4s + 0.5s = 1.9s（较原 2.9s 降低 1 秒）
+  setTimeout(() => {
+    if (el.parentNode) el.parentNode.removeChild(el);
+  }, totalMs);
+}
+
+/**
+ * 统一修改追击者距离格数（0 ~ 5 格），并同步非负的 state.hits 与危险警示边
+ */
+function setChaseGap(nextGap) {
+  state.chaseGap = Math.max(0, Math.min(MAX_CHASE_GAP, nextGap));
+  // 保持 state.hits 在 0~3 范围内，确保 ui.js 中原 updateHudUI 的 repeat() 绝不报错
+  state.hits = Math.max(0, DEFAULT_CHASE_GAP - state.chaseGap);
+
+  const dangerEl = document.getElementById('danger-vignette');
+  if (dangerEl) {
+    if (state.chaseGap === 1) dangerEl.classList.add('active');
+    else dangerEl.classList.remove('active');
+  }
+}
+
+function changeChaseGap(delta) {
+  const prev = state.chaseGap;
+  setChaseGap(prev + delta);
+  return state.chaseGap - prev;
+}
+
+/**
+ * 在原 updateHudUI() 之后同步 4~5 格扩展距离心标与顶部进度条 BOSS 位置
+ */
+function syncExtendedChaseHud() {
+  const hpBox = document.getElementById('hud-hp-box');
+  if (hpBox) {
+    const baseRemain = Math.max(0, Math.min(DEFAULT_CHASE_GAP, state.chaseGap));
+    const baseLost = DEFAULT_CHASE_GAP - baseRemain;
+    const extraGap = Math.max(0, state.chaseGap - DEFAULT_CHASE_GAP);
+    let html = '❤️'.repeat(baseRemain) + '🖤'.repeat(baseLost);
+    if (extraGap > 0) {
+      html += `<span class="extra-gap-badge">🚘+${extraGap}</span>`;
+    }
+    hpBox.innerHTML = html;
+  }
+
+  const bossMarker = document.getElementById('boss-marker');
+  const playerMarker = document.getElementById('player-marker');
+  if (bossMarker && playerMarker) {
+    const pLeft = parseFloat(playerMarker.style.left);
+    if (!Number.isNaN(pLeft)) {
+      const gapPct = state.chaseGap * 4.4;
+      const bLeft = Math.max(1.5, Math.min(pLeft - 1.5, pLeft - gapPct));
+      bossMarker.style.left = `${bLeft.toFixed(1)}%`;
+    }
+  }
+}
+
 function clearTrackEntities() {
   while (activeObstacles.length) {
     const o = activeObstacles.pop();
@@ -83,6 +179,10 @@ function setupRunnerActors(npcId) {
   if (npcObj && npcObj.root.parent) npcObj.root.parent.remove(npcObj.root);
 
   playerObj = buildPlayableCharacter(saveData.selectedChar);
+  // 确保所有角色（包含新增的河南少爷）均具备单手推开与黑色沃尔沃载具变身接口
+  if (typeof Xiaohe3D !== 'undefined' && playerObj && typeof playerObj.setVehicleMode !== 'function') {
+    playerObj = Xiaohe3D.wrapCharacter(playerObj, saveData.selectedChar);
+  }
   playerObj.root.position.set(0, 0, 0);
   runnerGroup.add(playerObj.root);
 
@@ -115,10 +215,11 @@ function launchLevel(lvlNum) {
   applyChapterTheme(lvl.chapter, true);
 
   const chInfo = CHAPTER_THEMES[lvl.chapter];
+  const playerCfg = getSelectedCharConfig();
   document.getElementById('cutscene-time-chip').textContent = `${chInfo.timeLabel} · ${chInfo.area}`;
   state.cutsceneLines = [
     { speaker: NPCS[lvl.npcId].name, portraitId: lvl.npcId, isPlayer: false, text: lvl.npcLine },
-    { speaker: CHARACTERS.find((c) => c.id === saveData.selectedChar).name, portraitId: saveData.selectedChar, isPlayer: true, text: lvl.playerLine }
+    { speaker: playerCfg.name, portraitId: playerCfg.id, isPlayer: true, text: lvl.playerLine }
   ];
   startCutscene();
 }
@@ -142,10 +243,11 @@ function launchEndlessMode() {
   resetRunCommon('jingjie');
   applyChapterTheme(0, true);
 
+  const playerCfg = getSelectedCharConfig();
   document.getElementById('cutscene-time-chip').textContent = '无尽加班路 · 全章节大逃亡';
   state.cutsceneLines = [
     { speaker: '静姐', portraitId: 'jingjie', isPlayer: false, text: '全公司六个部门的加急需求都在后面追着你，看你能跑到第几站！' },
-    { speaker: CHARACTERS.find((c) => c.id === saveData.selectedChar).name, portraitId: saveData.selectedChar, isPlayer: true, text: '只要跑得够快，KPI就追不上我！冲啊！' }
+    { speaker: playerCfg.name, portraitId: playerCfg.id, isPlayer: true, text: '只要跑得够快，KPI就追不上我！冲啊！' }
   ];
   startCutscene();
 }
@@ -171,7 +273,13 @@ function resetRunCommon(npcId) {
   state.skillTimer = 0;
   state.postSkillInvuln = 0;
 
-  state.hits = 0;
+  state.pushAnimTimer = 0;
+  state.pushSide = 1;
+  state.yangyuGhostCharges = 0;
+  state.volvoCrashed = false;
+  state.volvoBlockedTipTimer = 0;
+
+  setChaseGap(DEFAULT_CHASE_GAP);
   state.noHitTimer = 0;
   state.invulnTimer = 0;
   state.hitSlowHold = 0;
@@ -179,6 +287,9 @@ function resetRunCommon(npcId) {
   state.bossX = 0;
   state.spawnTimer = 0.7;
   state.exitSpawned = false;
+
+  const focusEl = document.getElementById('focus-vignette');
+  if (focusEl) focusEl.classList.remove('active');
 
   setupRunnerActors(npcId);
 }
@@ -192,6 +303,7 @@ function startCutscene() {
   overtimeGroup.visible = false;
   runnerGroup.visible = true;
 
+  if (playerObj.setVehicleMode) playerObj.setVehicleMode(false);
   playerObj.root.position.set(0.76, 0, 0);
   playerObj.root.rotation.set(0, -0.18, 0);
   playerObj.setMood('normal');
@@ -217,7 +329,7 @@ function loadCutsceneLine(idx) {
   spEl.classList.toggle('player', !!line.isPlayer);
   const avEl = document.getElementById('cutscene-avatar');
   avEl.dataset.portraitId = line.portraitId;
-  avEl.src = portraitMap[line.portraitId];
+  avEl.src = portraitMap[line.portraitId] || '';
 
   state.cutsceneTyped = 0;
   state.cutsceneTypeTimer = 0;
@@ -302,6 +414,7 @@ function startRunningPhase() {
   bonusScore = 0;
   camShakeTimer = 0;
 
+  if (playerObj.setVehicleMode) playerObj.setVehicleMode(false);
   playerObj.root.position.set(0, 0, 0);
   playerObj.root.rotation.set(0, Math.PI, 0);
   playerObj.setMood('determined');
@@ -311,7 +424,7 @@ function startRunningPhase() {
   npcObj.root.rotation.set(0, Math.PI, 0);
   npcObj.setMood('smug');
 
-  const charCfg = CHARACTERS.find((c) => c.id === saveData.selectedChar) || CHARACTERS[0];
+  const charCfg = getSelectedCharConfig();
   document.getElementById('hud-level-badge').textContent =
     state.mode === 'endless' ? '无尽模式' : `第${state.level}关`;
   document.getElementById('hud-exit-flag').textContent =
@@ -320,26 +433,43 @@ function startRunningPhase() {
 
   const pAv = document.getElementById('player-progress-avatar');
   pAv.dataset.portraitId = saveData.selectedChar;
-  pAv.src = portraitMap[saveData.selectedChar];
+  pAv.src = portraitMap[saveData.selectedChar] || '';
 
   const bAv = document.getElementById('boss-progress-avatar');
   bAv.dataset.portraitId = state.currentNpcId;
-  bAv.src = portraitMap[state.currentNpcId];
+  bAv.src = portraitMap[state.currentNpcId] || '';
 
   document.getElementById('speed-lines').classList.remove('active');
   document.getElementById('danger-vignette').classList.remove('active');
+  const focusEl = document.getElementById('focus-vignette');
+  if (focusEl) focusEl.classList.remove('active');
   skillShieldMesh.visible = false;
 
   updateHudUI();
+  syncExtendedChaseHud();
   document.getElementById('hud').classList.add('show');
   const chInfo = CHAPTER_THEMES[state.chapter % CHAPTER_THEMES.length];
   showZoneBanner(state.mode === 'endless' ? `无尽逃亡 · ${chInfo.area}` : `第${state.level}关 · ${chInfo.area}`);
 }
 
+/**
+ * 新月技能转化出的普通金币（取消双倍加分、取消转化金币的充能效果）
+ */
+function spawnConvertedCoinAt(x, y, z) {
+  spawnCoinAt(x, y, z, false);
+  const lastCoin = activeCoins[activeCoins.length - 1];
+  if (lastCoin) {
+    lastCoin.isDouble = false;
+    lastCoin.noEnergy = true;
+  }
+}
+
 function spawnWave() {
   const zBase = -64;
   const xinyueActive = state.skillActive && saveData.selectedChar === 'xinyue';
+  const volvoActive = isVehicleDriving();
   const lanes = [0, 1, 2];
+  // 始终保证至少有 1 条安全空车道可供左右变道，黑色沃尔沃驾驶期间不会刷出无解三道封死
   const obsCount = Math.random() < state.doubleObsChance ? 2 : 1;
 
   for (let i = lanes.length - 1; i > 0; i--) {
@@ -361,8 +491,9 @@ function spawnWave() {
     const obsX = LANE_X[laneIdx];
 
     if (xinyueActive) {
+      // 新月技能：后续生成的障碍物也转化为普通金币（非双倍、不充能）
       for (let k = -1; k <= 1; k++) {
-        spawnCoinAt(obsX, 0.85 + (k === 0 ? 0.25 : 0), obsZ + k * 1.35, true);
+        spawnConvertedCoinAt(obsX, 0.85 + (k === 0 ? 0.25 : 0), obsZ + k * 1.35);
       }
       return;
     }
@@ -371,7 +502,8 @@ function spawnWave() {
     mesh.position.set(obsX, 0, obsZ);
     runnerGroup.add(mesh);
 
-    const canMove = kind === 'colleague' && Math.random() < state.movingChance;
+    // 沃尔沃驾驶期间禁止同事横移封死唯一空车道
+    const canMove = !volvoActive && kind === 'colleague' && Math.random() < state.movingChance;
     activeObstacles.push({
       mesh,
       kind,
@@ -381,7 +513,8 @@ function spawnWave() {
       moving: canMove,
       moveDir: Math.random() < 0.5 ? -1 : 1,
       movePhase: Math.random() * Math.PI * 2,
-      ghostMarked: false
+      ghostMarked: false,
+      wenwenStamped: false
     });
 
     if (kind === 'low' && Math.random() < 0.82) {
@@ -399,54 +532,62 @@ function spawnWave() {
     const sx = LANE_X[safeLane];
     const count = 4 + Math.floor(Math.random() * 2);
     for (let k = 0; k < count; k++) {
-      spawnCoinAt(sx, 0.72, zBase - k * 2.1, xinyueActive);
+      spawnCoinAt(sx, 0.72, zBase - k * 2.1, false);
     }
   }
 }
 
-function launchSmashedObstacle(obs) {
+/**
+ * 障碍物被撞飞/单手推飞动画
+ * @param {object} obs 障碍对象
+ * @param {number} [pushSide] -1 推向左侧，1 推向右侧；不传则随机方向
+ */
+function launchSmashedObstacle(obs, pushSide) {
   const mesh = obs.mesh;
+  const dir = (pushSide === -1 || pushSide === 1) ? pushSide : (Math.random() < 0.5 ? -1 : 1);
   smashedParticles.push({
     mesh,
-    vx: (Math.random() < 0.5 ? -1 : 1) * (8 + Math.random() * 6),
-    vy: 10 + Math.random() * 5,
-    vz: -14 - Math.random() * 8,
-    rx: (Math.random() - 0.5) * 12,
-    ry: (Math.random() - 0.5) * 12,
-    life: 1.1
+    vx: dir * (11 + Math.random() * 5),
+    vy: 8.5 + Math.random() * 4.5,
+    vz: -11 - Math.random() * 7,
+    rx: (Math.random() - 0.5) * 10,
+    ry: dir * (7 + Math.random() * 5),
+    life: 1.05
   });
 }
 
 function convertAllObstaclesToCoins() {
-  let converted = 0;
   while (activeObstacles.length) {
     const obs = activeObstacles.pop();
     if (obs.mesh.parent) obs.mesh.parent.remove(obs.mesh);
     for (let k = -1; k <= 1; k++) {
-      spawnCoinAt(obs.x, 0.85 + (k === 0 ? 0.25 : 0), obs.z + k * 1.2, true);
+      spawnConvertedCoinAt(obs.x, 0.85 + (k === 0 ? 0.25 : 0), obs.z + k * 1.2);
     }
-    converted++;
-  }
-  if (converted > 0) {
-    bonusScore += converted * 40;
   }
 }
 
 function activateSkill() {
   if (state.phase !== 'running' || state.skillActive || state.energy < 100) return;
-  const charCfg = CHARACTERS.find((c) => c.id === saveData.selectedChar) || CHARACTERS[0];
+  const charCfg = getSelectedCharConfig();
+  const sCfg = charCfg.skillConfig || {};
+
   state.energy = 0;
   state.skillActive = true;
   state.skillDuration = charCfg.duration;
   state.skillTimer = charCfg.duration;
+  state.pushAnimTimer = 0;
+  state.yangyuGhostCharges = 0;
+  state.volvoCrashed = false;
 
   audio.skill();
   playerObj.setMood('happy');
-  showComicPopup(charCfg.shout, 'big');
+  // 所有角色发动技能弹出文字停留时间增加 1.5 秒
+  showSkillBannerPopup(charCfg.shout, 'big');
 
   if (charCfg.id === 'xiaohe') {
     document.getElementById('speed-lines').classList.add('active');
   } else if (charCfg.id === 'yangyu') {
+    state.yangyuGhostCharges = sCfg.ghostCharges || 1;
     playerObj.setGhost(true);
   } else if (charCfg.id === 'xiaojiao') {
     document.getElementById('speed-lines').classList.add('active');
@@ -455,35 +596,95 @@ function activateSkill() {
     state.slideTimer = 0;
   } else if (charCfg.id === 'xinyue') {
     convertAllObstaclesToCoins();
-    showComicPopup('障碍全变双倍金币！');
   } else if (charCfg.id === 'wenwen') {
-    skillShieldMesh.visible = true;
+    // 方案 A：【冷静分析】子弹时间专注滤镜，关闭旧版无敌护盾球
+    skillShieldMesh.visible = false;
+    const focusEl = document.getElementById('focus-vignette');
+    if (focusEl) focusEl.classList.add('active');
+  } else if (charCfg.id === 'henanshaoye') {
+    // 河南少爷：【上车跑路】召唤黑色沃尔沃轿车，立即落地并禁止跳跃/滑铲
+    state.playerY = 0;
+    state.velY = 0;
+    state.isGrounded = true;
+    state.slideTimer = 0;
+    state.jumpBufferTimer = 0;
+    if (playerObj.setVehicleMode) playerObj.setVehicleMode(true);
+    document.getElementById('speed-lines').classList.add('active');
+
+    // 变身瞬间拉开 1 格距离（上限可扩至 5 格）
+    const initGain = sCfg.initialDistanceGain !== undefined ? sCfg.initialDistanceGain : 1;
+    const gained = changeChaseGap(initGain);
+    if (gained > 0) {
+      state.bossZ = Math.max(state.bossZ, getTargetBossZByGap(state.chaseGap));
+    }
   }
+
   updateHudUI();
+  syncExtendedChaseHud();
 }
 
-function endSkill() {
+function endSkill(reason = 'natural') {
   const charId = saveData.selectedChar;
+  const charCfg = getSelectedCharConfig();
+  const sCfg = charCfg.skillConfig || {};
+
   state.skillActive = false;
   state.skillTimer = 0;
+  state.yangyuGhostCharges = 0;
+  state.pushAnimTimer = 0;
+
   document.getElementById('speed-lines').classList.remove('active');
+  const focusEl = document.getElementById('focus-vignette');
+  if (focusEl) focusEl.classList.remove('active');
   skillShieldMesh.visible = false;
+
+  if (playerObj.setVehicleMode) playerObj.setVehicleMode(false);
   playerObj.setGhost(false);
   playerObj.setMood('determined');
-  playerObj.parts.bodyPivot.rotation.set(0, 0, 0);
-  playerObj.parts.bodyPivot.position.set(0, 0, 0);
+  if (playerObj.parts && playerObj.parts.bodyPivot) {
+    playerObj.parts.bodyPivot.rotation.set(0, 0, 0);
+    playerObj.parts.bodyPivot.position.set(0, 0, 0);
+  }
 
   if (charId === 'xiaojiao') {
-    state.postSkillInvuln = 1.2;
+    state.postSkillInvuln = sCfg.landInvulnDuration || 1.2;
     showComicPopup('落地无敌保护！');
+  } else if (charId === 'henanshaoye') {
+    if (reason === 'volvo_crash' || state.volvoCrashed) {
+      // 撞车强制下车：不掉追击距离，附带短暂安全脱离无敌
+      state.postSkillInvuln = 1.1;
+      showSkillBannerPopup(sCfg.crashShout || '安全气囊护体！平安下车！', 'big');
+    } else {
+      // 全程未撞车安全下车：再拉开 1 格距离（共拉开 2 格，最高 5 格）
+      const finishGain = sCfg.cleanFinishDistanceGain !== undefined ? sCfg.cleanFinishDistanceGain : 1;
+      const gained = changeChaseGap(finishGain);
+      if (gained > 0) {
+        state.bossZ = Math.max(state.bossZ, getTargetBossZByGap(state.chaseGap));
+        showSkillBannerPopup(sCfg.cleanFinishShout || '丝滑停车！再甩开追击者1格！', 'big');
+      } else {
+        showSkillBannerPopup('丝滑停车！距离已达上限5格！', 'big');
+      }
+    }
   }
+
+  updateHudUI();
+  syncExtendedChaseHud();
+}
+
+function getTargetBossZByGap(gap) {
+  if (gap >= 5) return 19.5;
+  if (gap === 4) return 15.5;
+  if (gap === 3) return 11.5;
+  if (gap === 2) return 5.6;
+  if (gap === 1) return 2.35;
+  return 0.75;
 }
 
 function handlePlayerHit(obs, obsIdx) {
   activeObstacles.splice(obsIdx, 1);
   launchSmashedObstacle(obs);
 
-  state.hits++;
+  changeChaseGap(-1);
   state.noHitTimer = 0;
   state.combo = 0;
   state.multiplier = 1;
@@ -496,42 +697,45 @@ function handlePlayerHit(obs, obsIdx) {
   playerObj.setMood('hurt');
 
   const trackWrap = document.getElementById('progress-track-wrap');
-  trackWrap.classList.remove('warn-flash');
-  void trackWrap.offsetWidth;
-  trackWrap.classList.add('warn-flash');
+  if (trackWrap) {
+    trackWrap.classList.remove('warn-flash');
+    void trackWrap.offsetWidth;
+    trackWrap.classList.add('warn-flash');
+  }
 
   const npcInfo = NPCS[state.currentNpcId] || NPCS.jingjie;
-  if (state.hits === 1) {
+  if (state.chaseGap >= 3) {
+    state.bossZ = Math.min(state.bossZ, getTargetBossZByGap(state.chaseGap));
+    showComicPopup(`距离缩短！还剩 ${state.chaseGap} 格安全距`);
+  } else if (state.chaseGap === 2) {
     state.bossZ = Math.min(state.bossZ, 5.8);
     showComicPopup(npcInfo.warn1);
-  } else if (state.hits === 2) {
+  } else if (state.chaseGap === 1) {
     state.bossZ = Math.min(state.bossZ, 2.35);
-    document.getElementById('danger-vignette').classList.add('active');
     showComicPopup(npcInfo.warn2, 'big');
-  } else if (state.hits >= 3) {
+  } else {
     state.bossZ = 0.7;
     triggerOvertimeFail();
   }
   updateHudUI();
+  syncExtendedChaseHud();
 }
 
-function updateBossChase(dt, nowSec) {
-  let targetBossZ = 11.5;
-  if (state.hits === 1) targetBossZ = 5.6;
-  else if (state.hits === 2) targetBossZ = 2.35;
-  else if (state.hits >= 3) targetBossZ = 0.75;
+function updateBossChase(dt, nowSec, worldDt) {
+  let targetBossZ = getTargetBossZByGap(state.chaseGap);
 
-  state.noHitTimer += dt;
-  if (state.hits > 0 && state.noHitTimer > 12) {
+  state.noHitTimer += worldDt;
+  if (state.chaseGap < DEFAULT_CHASE_GAP && state.chaseGap > 0 && state.noHitTimer > 12) {
     targetBossZ += Math.min(1.4, (state.noHitTimer - 12) * 0.14);
   }
 
-  state.bossZ += (targetBossZ - state.bossZ) * Math.min(1, dt * 3.8);
-  state.bossX += (state.playerX - state.bossX) * Math.min(1, dt * 6.0);
+  state.bossZ += (targetBossZ - state.bossZ) * Math.min(1, worldDt * 3.8);
+  state.bossX += (state.playerX - state.bossX) * Math.min(1, worldDt * 6.0);
 
   npcObj.root.position.set(state.bossX, 0, state.bossZ);
-  if (!npcObj.updateAnim || !npcObj.updateAnim('npc_chase', dt, nowSec, { speed: state.curSpeed })) {
-    const stride = nowSec * 14;
+  const bossAnimSpeed = state.curSpeed * (worldDt / Math.max(0.0001, dt));
+  if (!npcObj.updateAnim || !npcObj.updateAnim('npc_chase', worldDt, nowSec, { speed: bossAnimSpeed })) {
+    const stride = nowSec * 14 * (worldDt / Math.max(0.0001, dt));
     npcObj.parts.bodyPivot.position.y = Math.abs(Math.sin(stride)) * 0.10;
     npcObj.parts.legL.rotation.x = Math.sin(stride) * 0.75;
     npcObj.parts.legR.rotation.x = -Math.sin(stride) * 0.75;
@@ -568,7 +772,7 @@ function updateEndlessZones() {
 
       const bAv = document.getElementById('boss-progress-avatar');
       bAv.dataset.portraitId = nextNpcId;
-      bAv.src = portraitMap[nextNpcId];
+      bAv.src = portraitMap[nextNpcId] || '';
     }
 
     const chInfo = CHAPTER_THEMES[state.chapter];
@@ -582,18 +786,29 @@ function updateRunning(dt, nowSec) {
   scene.fog.color.lerp(state.targetBg, Math.min(1, dt * 2.5));
 
   const charId = saveData.selectedChar;
+  const charCfg = getSelectedCharConfig();
+  const sCfg = charCfg.skillConfig || {};
+
+  if (state.skillActive) {
+    state.skillTimer -= dt;
+    if (state.skillTimer <= 0) {
+      endSkill('natural');
+    }
+  }
+
   const isXiaoheSkill = state.skillActive && charId === 'xiaohe';
   const isYangyuSkill = state.skillActive && charId === 'yangyu';
   const isXiaojiaoSkill = state.skillActive && charId === 'xiaojiao';
   const isXinyueSkill = state.skillActive && charId === 'xinyue';
   const isWenwenSkill = state.skillActive && charId === 'wenwen';
+  const isHenanSkill = state.skillActive && charId === 'henanshaoye';
 
-  if (state.skillActive) {
-    state.skillTimer -= dt;
-    if (state.skillTimer <= 0) {
-      endSkill();
-    }
-  }
+  // 雯雯【冷静分析】：全场跑道与障碍流速减缓 45%，自身操作保持原始 dt 速度
+  const worldTimeScale = isWenwenSkill ? (sCfg.worldTimeScale || 0.55) : 1.0;
+  const worldDt = dt * worldTimeScale;
+
+  if (state.pushAnimTimer > 0) state.pushAnimTimer = Math.max(0, state.pushAnimTimer - dt);
+  if (state.volvoBlockedTipTimer > 0) state.volvoBlockedTipTimer = Math.max(0, state.volvoBlockedTipTimer - dt);
   if (state.postSkillInvuln > 0) state.postSkillInvuln -= dt;
   if (state.invulnTimer > 0) {
     state.invulnTimer -= dt;
@@ -603,9 +818,9 @@ function updateRunning(dt, nowSec) {
   }
 
   let targetSpeed = state.baseSpeed;
-  if (isXiaoheSkill) targetSpeed = state.baseSpeed * 1.56;
-  else if (isXiaojiaoSkill) targetSpeed = state.baseSpeed * 1.28;
-  else if (isWenwenSkill) targetSpeed = state.baseSpeed * 1.12;
+  if (isXiaoheSkill) targetSpeed = state.baseSpeed * (sCfg.speedMult || 1.55);
+  else if (isXiaojiaoSkill) targetSpeed = state.baseSpeed * 1.24;
+  else if (isHenanSkill) targetSpeed = state.baseSpeed * (sCfg.speedMult || 1.24);
 
   if (state.hitSlowHold > 0) {
     state.hitSlowHold -= dt;
@@ -614,7 +829,7 @@ function updateRunning(dt, nowSec) {
     state.curSpeed += (targetSpeed - state.curSpeed) * Math.min(1, dt * 4.2);
   }
 
-  const stepDist = state.curSpeed * dt;
+  const stepDist = state.curSpeed * worldDt;
   state.distance += stepDist;
   state.score = Math.floor(state.distance) + state.coins * 15 + bonusScore;
 
@@ -625,35 +840,36 @@ function updateRunning(dt, nowSec) {
     }
   });
 
-  if (isXiaojiaoSkill) {
-    let bestLane = state.lane;
-    let closestZ = -999;
-    for (let i = 0; i < activeCoins.length; i++) {
-      const c = activeCoins[i];
-      if (!c.collected && c.z < 0 && c.z > -18 && c.z > closestZ) {
-        closestZ = c.z;
-        if (c.x < -1.1) bestLane = 0;
-        else if (c.x > 1.1) bestLane = 2;
-        else bestLane = 1;
-      }
-    }
-    state.lane = bestLane;
-  }
-
+  // 自身变道、跳跃、滑铲全部使用原始 dt（雯雯子弹时间期间自身响应不受减速影响）
   const targetX = LANE_X[state.lane];
   const dx = targetX - state.playerX;
   state.playerX += dx * Math.min(1, dt * 15);
   if (state.laneHopTimer > 0) state.laneHopTimer = Math.max(0, state.laneHopTimer - dt);
-  const laneHopY = Math.sin((state.laneHopTimer / 0.16) * Math.PI) * 0.22;
+  const laneHopY = isHenanSkill ? 0 : Math.sin((state.laneHopTimer / 0.16) * Math.PI) * 0.22;
 
-  if (state.jumpBufferTimer > 0) state.jumpBufferTimer -= dt;
-  if (state.slideTimer > 0) state.slideTimer = Math.max(0, state.slideTimer - dt);
-
-  if (isXiaojiaoSkill) {
-    state.playerY += (2.15 - state.playerY) * Math.min(1, dt * 7);
+  if (isHenanSkill) {
+    // 黑色沃尔沃禁止跳跃、禁止滑铲
+    if ((state.jumpBufferTimer > 0 || state.slideTimer > 0) && state.volvoBlockedTipTimer <= 0) {
+      state.volvoBlockedTipTimer = 0.9;
+      showComicPopup('车车不能跳/铲！快变道！');
+    }
+    state.jumpBufferTimer = 0;
+    state.slideTimer = 0;
+    state.playerY = 0;
+    state.velY = 0;
+    state.isGrounded = true;
+  } else if (isXiaojiaoSkill) {
+    // 小焦：超长高空离地悬浮巡航，不自动追金币、不吸金币
+    state.jumpBufferTimer = 0;
+    state.slideTimer = 0;
+    const floatH = sCfg.floatHeight || 2.15;
+    state.playerY += (floatH - state.playerY) * Math.min(1, dt * 7);
     state.velY = 0;
     state.isGrounded = false;
   } else {
+    if (state.jumpBufferTimer > 0) state.jumpBufferTimer -= dt;
+    if (state.slideTimer > 0) state.slideTimer = Math.max(0, state.slideTimer - dt);
+
     if (!state.isGrounded) {
       state.velY -= GRAVITY * dt;
       state.playerY += state.velY * dt;
@@ -673,28 +889,38 @@ function updateRunning(dt, nowSec) {
   const playerRootY = state.playerY + (state.isGrounded ? laneHopY : 0);
   playerObj.root.position.set(state.playerX, playerRootY, 0);
   const p = playerObj.parts;
-  if (p.shadowDisc) {
+  if (p && p.shadowDisc) {
     p.shadowDisc.position.y = 0.01 - playerRootY;
-    const shadowScale = isXiaojiaoSkill
-      ? 1.15
-      : Math.max(0.55, 1 - playerRootY * 0.16);
-    p.shadowDisc.scale.set(shadowScale, isXiaojiaoSkill ? 1.55 : shadowScale, 1);
+    const shadowScale = isHenanSkill
+      ? 1.7
+      : (isXiaojiaoSkill ? 1.15 : Math.max(0.55, 1 - playerRootY * 0.16));
+    p.shadowDisc.scale.set(
+      shadowScale,
+      isHenanSkill ? 2.4 : (isXiaojiaoSkill ? 1.55 : shadowScale),
+      1
+    );
     p.shadowDisc.material.opacity = Math.max(0.10, 0.26 - playerRootY * 0.045);
   }
 
-  const charAnimState = isXiaojiaoSkill
-    ? 'layflat'
-    : (state.slideTimer > 0 && state.isGrounded
-      ? 'slide'
-      : (!state.isGrounded ? 'jump' : 'run'));
+  const charAnimState = isHenanSkill
+    ? 'drive'
+    : (isXiaojiaoSkill
+      ? 'layflat'
+      : (state.slideTimer > 0 && state.isGrounded
+        ? 'slide'
+        : (!state.isGrounded ? 'jump' : 'run')));
+
+  const pushAlpha = state.pushAnimTimer > 0 ? (state.pushAnimTimer / state.pushAnimDuration) : 0;
 
   if (playerObj.updateAnim && playerObj.updateAnim(charAnimState, dt, nowSec, {
-    speed: state.curSpeed,
+    speed: state.curSpeed * worldTimeScale,
     velY: state.velY,
     dx,
-    isSkill: isXiaoheSkill
+    isSkill: isXiaoheSkill,
+    pushAlpha,
+    pushSide: state.pushSide
   })) {
-    // 已由 3D 骨骼动画控制器驱动角色动作
+    // 已由 3D 骨骼动画或沃尔沃载具引擎驱动
   } else if (isXiaojiaoSkill) {
     p.bodyPivot.rotation.set(-Math.PI * 0.48, 0, Math.sin(nowSec * 5) * 0.12);
     p.bodyPivot.scale.set(1, 1, 1);
@@ -723,19 +949,33 @@ function updateRunning(dt, nowSec) {
     p.legL.rotation.set(0.55, 0, 0);
     p.legR.rotation.set(-0.45, 0, 0);
   } else {
-    const freq = 13.5 * (state.curSpeed / 18);
+    const freq = 13.5 * ((state.curSpeed * worldTimeScale) / 18);
     const s = Math.sin(nowSec * freq);
+    const pushStrike = pushAlpha > 0 ? Math.sin((1 - pushAlpha) * Math.PI) : 0;
     p.bodyPivot.scale.set(1, 1, 1);
-    p.bodyPivot.rotation.set(0.08, 0, -dx * 0.18);
+    p.bodyPivot.rotation.set(0.08, -state.pushSide * 0.25 * pushStrike, -dx * 0.18);
     p.bodyPivot.position.y = Math.abs(s) * 0.10;
     p.headGroup.rotation.x = 0;
     p.legL.rotation.set(s * 0.78, 0, 0);
     p.legR.rotation.set(-s * 0.78, 0, 0);
-    p.armL.rotation.set(-s * 0.68, 0, 0);
-    p.armR.rotation.set(s * 0.68, 0, 0);
+
+    // 回退低模也同步小贺单手随机左右推开动作
+    if (pushStrike > 0.01) {
+      if (state.pushSide < 0) {
+        p.armL.rotation.set(-1.35 * pushStrike, 0, -1.15 * pushStrike);
+        p.armR.rotation.set(s * 0.68, 0, 0);
+      } else {
+        p.armR.rotation.set(-1.35 * pushStrike, 0, 1.15 * pushStrike);
+        p.armL.rotation.set(-s * 0.68, 0, 0);
+      }
+    } else {
+      p.armL.rotation.set(-s * 0.68, 0, 0);
+      p.armR.rotation.set(s * 0.68, 0, 0);
+    }
   }
 
-  if (state.invulnTimer > 0 && !isYangyuSkill) {
+  const yangyuGhostActive = isYangyuSkill && state.yangyuGhostCharges > 0;
+  if (state.invulnTimer > 0 && !yangyuGhostActive) {
     playerObj.root.visible = Math.floor(nowSec * 18) % 2 === 0;
   } else {
     playerObj.root.visible = true;
@@ -746,7 +986,7 @@ function updateRunning(dt, nowSec) {
     skillShieldMesh.rotation.y += dt * 4.8;
   }
 
-  const targetFov = isXiaoheSkill ? 71 : (isXiaojiaoSkill ? 65 : 60);
+  const targetFov = isXiaoheSkill ? 71 : (isHenanSkill ? 67 : (isWenwenSkill ? 55 : (isXiaojiaoSkill ? 65 : 60)));
   camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 6);
   camera.updateProjectionMatrix();
 
@@ -759,14 +999,14 @@ function updateRunning(dt, nowSec) {
   camera.position.set(
     state.playerX * 0.42 + shakeX,
     3.55 + state.playerY * 0.32 + shakeY,
-    6.5
+    isHenanSkill ? 7.1 : 6.5
   );
   camera.lookAt(state.playerX * 0.25, 1.0 + state.playerY * 0.25, -6);
 
   if (state.mode === 'level' && state.targetDistance - state.distance <= 55) {
     spawnExitGate();
   } else {
-    state.spawnTimer -= dt;
+    state.spawnTimer -= worldDt;
     if (state.spawnTimer <= 0) {
       spawnWave();
       state.spawnTimer = state.spawnInterval * (18 / Math.max(12, state.curSpeed));
@@ -777,10 +1017,19 @@ function updateRunning(dt, nowSec) {
     const obs = activeObstacles[i];
     obs.z += stepDist;
     if (obs.moving) {
-      obs.movePhase += dt * 2.4;
+      obs.movePhase += worldDt * 2.4;
       obs.x = Math.sin(obs.movePhase) * 2.35;
     }
     obs.mesh.position.set(obs.x, 0, obs.z);
+
+    // 雯雯【冷静分析】：安全躲过障碍物后自动拍出 DONE! 印章并额外加分
+    if (isWenwenSkill && !obs.wenwenStamped && obs.z > 0.92) {
+      obs.wenwenStamped = true;
+      const dodgeBonus = sCfg.dodgeBonusScore || 15;
+      bonusScore += dodgeBonus;
+      audio.click();
+      showComicPopup(`${sCfg.dodgeStampText || 'DONE!'} +${dodgeBonus}`, 'stamp');
+    }
 
     if (obs.z > 12) {
       if (obs.mesh.parent) obs.mesh.parent.remove(obs.mesh);
@@ -790,36 +1039,57 @@ function updateRunning(dt, nowSec) {
 
     const dz = Math.abs(obs.z);
     const dxObs = Math.abs(obs.x - state.playerX);
-    if (dz < 0.82 && dxObs < 0.92) {
-      if (isYangyuSkill) {
-        if (!obs.ghostMarked) {
-          obs.ghostMarked = true;
-          if (obs.kind === 'colleague') showComicPopup('？看不见我~');
+    const hitZRange = isHenanSkill ? 1.15 : 0.82;
+    const hitXRange = isHenanSkill ? 1.02 : 0.92;
+
+    if (dz < hitZRange && dxObs < hitXRange) {
+      // 洋芋：当前障碍已由本次隐身穿透，放行避免重复触发
+      if (obs.ghostMarked) continue;
+
+      // 洋芋：隐身仅对 1 次障碍物生效，生效后立刻取消隐身（磁吸效果保持）
+      if (isYangyuSkill && state.yangyuGhostCharges > 0) {
+        obs.ghostMarked = true;
+        state.yangyuGhostCharges--;
+        if (state.yangyuGhostCharges <= 0) {
+          playerObj.setGhost(false);
+          showComicPopup(sCfg.ghostBreakShout || '差点被抓！现形啦！');
         }
         continue;
       }
-      if (isXiaojiaoSkill) continue;
-      if (obs.kind === 'low' && state.playerY > 0.92) continue;
-      if (obs.kind === 'high' && state.slideTimer > 0 && state.isGrounded) continue;
 
-      if (isXiaoheSkill) {
+      // 小焦：高空悬浮无视地面与半空障碍
+      if (isXiaojiaoSkill) continue;
+
+      // 常规躲避判定（黑色沃尔沃禁跳禁铲，不能靠跳跃/滑铲躲避）
+      if (!isHenanSkill) {
+        if (obs.kind === 'low' && state.playerY > 0.92) continue;
+        if (obs.kind === 'high' && state.slideTimer > 0 && state.isGrounded) continue;
+      }
+
+      // 河南少爷驾驶沃尔沃撞车：触发安全气囊强制下车，不掉距离、不减速
+      if (isHenanSkill) {
         activeObstacles.splice(i, 1);
         launchSmashedObstacle(obs);
-        bonusScore += 45;
+        state.volvoCrashed = true;
+        if (playerObj.triggerVehicleAirbag) playerObj.triggerVehicleAirbag();
         audio.smash();
-        camShakeTimer = 0.14;
-        showComicPopup('撞飞！+45');
+        camShakeTimer = 0.24;
+        endSkill('volvo_crash');
         continue;
       }
 
-      if (isWenwenSkill) {
+      // 小贺【拒绝加班】：加速无敌 + 随机左右手单手把障碍向两侧推开（取消撞飞加分）
+      if (isXiaoheSkill) {
         activeObstacles.splice(i, 1);
-        launchSmashedObstacle(obs);
-        state.coins += 5;
-        bonusScore += 80;
-        state.curSpeed = Math.min(state.baseSpeed * 1.28, state.curSpeed + 1.8);
+        const pushSide = Math.random() < 0.5 ? -1 : 1;
+        state.pushSide = pushSide;
+        state.pushAnimDuration = sCfg.pushAnimDuration || 0.36;
+        state.pushAnimTimer = state.pushAnimDuration;
+        if (playerObj.triggerPush) playerObj.triggerPush(pushSide, state.pushAnimDuration);
+        launchSmashedObstacle(obs, pushSide);
         audio.smash();
-        showComicPopup('DONE! +5🪙', 'stamp');
+        camShakeTimer = 0.14;
+        showComicPopup(pushSide < 0 ? '左手推开！' : '右手推开！');
         continue;
       }
 
@@ -830,7 +1100,8 @@ function updateRunning(dt, nowSec) {
     }
   }
 
-  const magnetActive = isYangyuSkill || isXiaojiaoSkill;
+  // 仅洋芋技能保留全车道金币磁吸（小焦已取消自动吸取金币）
+  const magnetActive = isYangyuSkill;
   for (let i = activeCoins.length - 1; i >= 0; i--) {
     const c = activeCoins[i];
     c.z += stepDist;
@@ -853,15 +1124,18 @@ function updateRunning(dt, nowSec) {
       Math.pow(c.y - (state.playerY + 0.78), 2) +
       Math.pow(c.z, 2);
 
-    if (hitDistSq < 1.15) {
+    if (hitDistSq < (isHenanSkill ? 1.55 : 1.15)) {
       if (c.mesh.parent) c.mesh.parent.remove(c.mesh);
       activeCoins.splice(i, 1);
 
-      const gain = (c.isDouble || isXinyueSkill) ? 2 : 1;
+      // 新月取消双倍加分，所有转化金币均为普通 1 倍
+      const gain = c.isDouble ? 2 : 1;
       state.coins += gain;
       state.combo++;
       state.multiplier = Math.min(5, 1 + Math.floor(state.combo / 10));
-      if (!state.skillActive) {
+
+      // 新月转化出来的金币（c.noEnergy）取消充能效果
+      if (!state.skillActive && !c.noEnergy) {
         state.energy = Math.min(100, state.energy + 2.5);
       }
       audio.coin(state.combo);
@@ -886,12 +1160,14 @@ function updateRunning(dt, nowSec) {
   if (exitGateGroup) {
     exitGateGroup.position.z += stepDist;
     if (exitGateGroup.position.z >= 0) {
+      if (playerObj.setVehicleMode) playerObj.setVehicleMode(false);
       triggerVictoryStage();
       return;
     }
   }
 
   updateEndlessZones();
-  updateBossChase(dt, nowSec);
+  updateBossChase(dt, nowSec, worldDt);
   updateHudUI();
+  syncExtendedChaseHud();
 }

@@ -1,17 +1,19 @@
 /* ==========================================================================
-   界面渲染、HUD 更新、通关/失败结算与操控绑定
+   界面渲染、HUD 更新、单行4人横向滑动选人栏、通关/失败结算与操控绑定
    ========================================================================== */
 function showComicPopup(text, variant = '') {
   const layer = document.getElementById('comic-popups');
   const el = document.createElement('div');
   el.className = 'comic-pop' + (variant ? ' ' + variant : '');
   el.textContent = text;
-  el.style.left = (44 + Math.random() * 12) + '%';
-  el.style.top = (34 + Math.random() * 12) + '%';
+  const isSkillStay = variant.includes('skill-stay');
+  el.style.left = isSkillStay ? '50%' : (44 + Math.random() * 12) + '%';
+  el.style.top = isSkillStay ? '23%' : (34 + Math.random() * 12) + '%';
   layer.appendChild(el);
+  const durationMs = isSkillStay ? 1900 : 900;
   setTimeout(() => {
     if (el.parentNode) el.parentNode.removeChild(el);
-  }, 900);
+  }, durationMs);
 }
 
 function showZoneBanner(text) {
@@ -23,9 +25,18 @@ function showZoneBanner(text) {
 }
 
 function updateHudUI() {
-  const heartsLeft = Math.max(0, 3 - state.hits);
-  document.getElementById('hud-hp-box').textContent =
-    '❤️'.repeat(heartsLeft) + '🖤'.repeat(3 - heartsLeft);
+  // 兼容默认 3 格与河南少爷突破上限的 4~5 格追击距离
+  const gap = typeof state.chaseGap === 'number' ? state.chaseGap : Math.max(0, 3 - state.hits);
+  const baseRemain = Math.max(0, Math.min(3, gap));
+  const baseLost = 3 - baseRemain;
+  const extraGap = Math.max(0, gap - 3);
+  const hpBox = document.getElementById('hud-hp-box');
+  if (extraGap > 0) {
+    hpBox.innerHTML = '❤️'.repeat(baseRemain) + '🖤'.repeat(baseLost) + `<span class="extra-gap-badge">🚘+${extraGap}</span>`;
+  } else {
+    hpBox.textContent = '❤️'.repeat(baseRemain) + '🖤'.repeat(baseLost);
+  }
+
   document.getElementById('hud-coins').textContent = state.coins;
   document.getElementById('hud-combo-text').textContent =
     `连击 ${state.combo} · 金币×${state.multiplier}`;
@@ -54,7 +65,7 @@ function updateHudUI() {
   document.getElementById('hud-progress-fill').style.width = pct.toFixed(1) + '%';
   const playerMarkerPct = 14 + pct * 0.78;
   const bossGapPct = Math.max(2, (state.bossZ / 12.0) * 14);
-  const bossMarkerPct = Math.max(4, playerMarkerPct - bossGapPct);
+  const bossMarkerPct = Math.max(3, playerMarkerPct - bossGapPct);
 
   document.getElementById('player-marker').style.left = playerMarkerPct.toFixed(1) + '%';
   document.getElementById('boss-marker').style.left = bossMarkerPct.toFixed(1) + '%';
@@ -202,6 +213,151 @@ const showcaseDrag = {
   vel: 0
 };
 
+/* --- 打工人选择页单行4人横向滑动栏（左右箭头分居两侧、无文案提示） --- */
+const charTabsCarousel = {
+  initialized: false,
+  viewport: null,
+  leftBtn: null,
+  rightBtn: null,
+  dragActive: false,
+  dragMoved: false,
+  dragStartX: 0,
+  dragStartScroll: 0,
+  suppressClickUntil: 0
+};
+
+function ensureCharTabsCarousel() {
+  if (charTabsCarousel.initialized) return;
+  const tabs = document.getElementById('char-tabs');
+  if (!tabs || !tabs.parentNode) return;
+
+  const shell = document.createElement('div');
+  shell.className = 'char-tabs-shell';
+
+  const leftBtn = document.createElement('button');
+  leftBtn.type = 'button';
+  leftBtn.className = 'char-scroll-arrow prev';
+  leftBtn.setAttribute('aria-label', '向左查看打工人');
+  leftBtn.textContent = '‹';
+
+  const viewport = document.createElement('div');
+  viewport.className = 'char-tabs-viewport';
+
+  const rightBtn = document.createElement('button');
+  rightBtn.type = 'button';
+  rightBtn.className = 'char-scroll-arrow next';
+  rightBtn.setAttribute('aria-label', '向右查看打工人');
+  rightBtn.textContent = '›';
+
+  tabs.parentNode.insertBefore(shell, tabs);
+  viewport.appendChild(tabs);
+  shell.append(leftBtn, viewport, rightBtn);
+
+  // 阻止横向滑动栏的触控/指针事件冒泡到 3D 画布，避免与人物 360° 旋转冲突
+  shell.addEventListener('pointerdown', (e) => e.stopPropagation());
+  shell.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
+  shell.addEventListener('touchmove', (e) => e.stopPropagation(), { passive: true });
+
+  // 点击左右箭头平滑滚动（每次约滚动 2 个卡片宽度）
+  const scrollByStep = (dir) => {
+    audio.unlock();
+    audio.click();
+    const step = Math.max(120, tabs.clientWidth * 0.52);
+    tabs.scrollBy({ left: dir * step, behavior: 'smooth' });
+  };
+  leftBtn.addEventListener('click', () => scrollByStep(-1));
+  rightBtn.addEventListener('click', () => scrollByStep(1));
+
+  // 桌面端鼠标横向拖拽滚动（不干扰点击选人）
+  tabs.addEventListener('mousedown', (e) => {
+    if (e.button !== 0) return;
+    charTabsCarousel.dragActive = true;
+    charTabsCarousel.dragMoved = false;
+    charTabsCarousel.dragStartX = e.clientX;
+    charTabsCarousel.dragStartScroll = tabs.scrollLeft;
+    tabs.classList.add('dragging');
+  });
+
+  window.addEventListener('mousemove', (e) => {
+    if (!charTabsCarousel.dragActive) return;
+    const dx = e.clientX - charTabsCarousel.dragStartX;
+    if (Math.abs(dx) > 6) {
+      charTabsCarousel.dragMoved = true;
+    }
+    if (charTabsCarousel.dragMoved) {
+      tabs.scrollLeft = charTabsCarousel.dragStartScroll - dx;
+    }
+  });
+
+  const endMouseDrag = () => {
+    if (!charTabsCarousel.dragActive) return;
+    charTabsCarousel.dragActive = false;
+    tabs.classList.remove('dragging');
+    if (charTabsCarousel.dragMoved) {
+      charTabsCarousel.suppressClickUntil = performance.now() + 140;
+    }
+    charTabsCarousel.dragMoved = false;
+    updateCharTabsScrollState();
+  };
+  window.addEventListener('mouseup', endMouseDrag);
+
+  // 鼠标滚轮支持直接横向滑动列表
+  tabs.addEventListener('wheel', (e) => {
+    if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && tabs.scrollWidth > tabs.clientWidth + 2) {
+      e.preventDefault();
+      tabs.scrollLeft += e.deltaY;
+    }
+  }, { passive: false });
+
+  tabs.addEventListener('scroll', updateCharTabsScrollState, { passive: true });
+  window.addEventListener('resize', updateCharTabsScrollState);
+
+  charTabsCarousel.initialized = true;
+  charTabsCarousel.viewport = viewport;
+  charTabsCarousel.leftBtn = leftBtn;
+  charTabsCarousel.rightBtn = rightBtn;
+}
+
+function updateCharTabsScrollState() {
+  if (!charTabsCarousel.initialized) return;
+  const tabs = document.getElementById('char-tabs');
+  if (!tabs) return;
+
+  const showArrows = CHARACTERS.length > 4;
+  charTabsCarousel.leftBtn.classList.toggle('hidden', !showArrows);
+  charTabsCarousel.rightBtn.classList.toggle('hidden', !showArrows);
+
+  const hasOverflow = showArrows && (tabs.scrollWidth > tabs.clientWidth + 4);
+  const maxScroll = Math.max(0, tabs.scrollWidth - tabs.clientWidth);
+  const canLeft = tabs.scrollLeft > 4;
+  const canRight = tabs.scrollLeft < maxScroll - 4;
+
+  charTabsCarousel.viewport.classList.toggle('can-scroll-left', hasOverflow && canLeft);
+  charTabsCarousel.viewport.classList.toggle('can-scroll-right', hasOverflow && canRight);
+  charTabsCarousel.leftBtn.disabled = !canLeft;
+  charTabsCarousel.rightBtn.disabled = !canRight;
+}
+
+function scrollActiveCharTabIntoView(activeEl, instant = false) {
+  const tabs = document.getElementById('char-tabs');
+  if (!tabs || !activeEl) return;
+  const pad = 4;
+  const itemLeft = activeEl.offsetLeft;
+  const itemRight = itemLeft + activeEl.offsetWidth;
+  const viewLeft = tabs.scrollLeft;
+  const viewRight = viewLeft + tabs.clientWidth;
+
+  let target = null;
+  if (itemLeft < viewLeft + pad) {
+    target = Math.max(0, itemLeft - pad);
+  } else if (itemRight > viewRight - pad) {
+    target = itemRight - tabs.clientWidth + pad;
+  }
+  if (target !== null) {
+    tabs.scrollTo({ left: target, behavior: instant ? 'auto' : 'smooth' });
+  }
+}
+
 function isShowcasePhase() {
   return state.phase === 'menu' || state.phase === 'char_select' || state.phase === 'npc_codex';
 }
@@ -314,6 +470,8 @@ function hideAllScreens() {
   });
   document.getElementById('speed-lines').classList.remove('active');
   document.getElementById('danger-vignette').classList.remove('active');
+  const focusEl = document.getElementById('focus-vignette');
+  if (focusEl) focusEl.classList.remove('active');
 }
 
 function showShowcaseActor(kind, id, camY = 1.05, camZ = 4.6, lookY = 0.52) {
@@ -362,7 +520,7 @@ function showMainMenu() {
   const curChar = CHARACTERS.find((c) => c.id === saveData.selectedChar) || CHARACTERS[0];
   const av = document.getElementById('menu-char-avatar');
   av.dataset.portraitId = curChar.id;
-  av.src = portraitMap[curChar.id];
+  av.src = portraitMap[curChar.id] || '';
   document.getElementById('menu-char-name').textContent = curChar.name;
   document.getElementById('menu-char-skill').textContent = `技能【${curChar.skillName}】${curChar.mechTag}`;
 
@@ -372,7 +530,7 @@ function showMainMenu() {
     const card = document.createElement('div');
     card.className = 'npc-mini-card';
     card.innerHTML = `
-      <img data-portrait-id="${npc.id}" src="${portraitMap[npc.id]}" alt="${npc.name}" />
+      <img data-portrait-id="${npc.id}" src="${portraitMap[npc.id] || ''}" alt="${npc.name}" />
       <div style="min-width:0;">
         <div class="npc-mini-name">${npc.name}</div>
         <div class="npc-mini-title">${npc.title}</div>
@@ -393,12 +551,18 @@ function showCharSelect() {
   state.phase = 'char_select';
   scene.background.setHex(0x3b5bdb);
   scene.fog.color.setHex(0x3b5bdb);
+
+  const banner = document.querySelector('#char-select-ui .skew-banner');
+  if (banner) banner.textContent = `选择打工人 · ${CHARACTERS.length}人`;
+
+  document.getElementById('char-select-ui').classList.add('show');
   renderCharSelectUI(false);
   setCharRotateBadgeVisible(true);
-  document.getElementById('char-select-ui').classList.add('show');
 }
 
 function renderCharSelectUI(animateSwitch = false) {
+  ensureCharTabsCarousel();
+
   const curChar = CHARACTERS.find((c) => c.id === saveData.selectedChar) || CHARACTERS[0];
   if (animateSwitch) {
     transitionCharSelectActor(curChar.id);
@@ -411,22 +575,35 @@ function renderCharSelectUI(animateSwitch = false) {
   document.getElementById('char-detail-desc').textContent = curChar.desc;
 
   const tabs = document.getElementById('char-tabs');
+  const prevScrollLeft = tabs.scrollLeft;
   tabs.innerHTML = '';
+
+  let activeBtn = null;
   CHARACTERS.forEach((ch) => {
     const btn = document.createElement('div');
-    btn.className = 'char-tab' + (ch.id === saveData.selectedChar ? ' active' : '');
+    const isActive = ch.id === saveData.selectedChar;
+    btn.className = 'char-tab' + (isActive ? ' active' : '');
     btn.innerHTML = `
-      <img data-portrait-id="${ch.id}" src="${portraitMap[ch.id]}" alt="${ch.name}" />
+      <img data-portrait-id="${ch.id}" src="${portraitMap[ch.id] || ''}" alt="${ch.name}" draggable="false" />
       <span>${ch.name}</span>
     `;
     btn.addEventListener('click', () => {
+      if (performance.now() < charTabsCarousel.suppressClickUntil) return;
       audio.unlock(); audio.click();
       if (ch.id === saveData.selectedChar) return;
       saveData.selectedChar = ch.id;
       writeSave();
       renderCharSelectUI(true);
     });
+    if (isActive) activeBtn = btn;
     tabs.appendChild(btn);
+  });
+
+  // 保持当前滚动位置，再平滑将选中项滚入可视区并刷新左右箭头状态
+  tabs.scrollLeft = prevScrollLeft;
+  requestAnimationFrame(() => {
+    scrollActiveCharTabIntoView(activeBtn, !animateSwitch);
+    updateCharTabsScrollState();
   });
 }
 
@@ -446,7 +623,7 @@ function renderNpcCodexUI() {
 
   const imgEl = document.getElementById('codex-portrait-img');
   imgEl.dataset.portraitId = npc.id;
-  imgEl.src = portraitMap[npc.id];
+  imgEl.src = portraitMap[npc.id] || '';
   document.getElementById('codex-name').textContent = `${npc.name} · ${npc.title}`;
   document.getElementById('codex-danger').textContent = npc.danger;
   document.getElementById('codex-bio').textContent = npc.bio;
@@ -540,6 +717,15 @@ function moveLane(dir) {
 function performJump() {
   if (state.phase !== 'running') return;
   if (state.skillActive && saveData.selectedChar === 'xiaojiao') return;
+  // 河南少爷驾驶黑色沃尔沃期间禁止跳跃
+  if (state.skillActive && saveData.selectedChar === 'henanshaoye') {
+    state.jumpBufferTimer = 0;
+    if ((state.volvoBlockedTipTimer || 0) <= 0) {
+      state.volvoBlockedTipTimer = 0.9;
+      showComicPopup('黑色沃尔沃不能起跳！');
+    }
+    return;
+  }
   if (state.isGrounded) {
     state.isGrounded = false;
     state.velY = JUMP_VEL;
@@ -554,6 +740,15 @@ function performJump() {
 function performSlide() {
   if (state.phase !== 'running') return;
   if (state.skillActive && saveData.selectedChar === 'xiaojiao') return;
+  // 河南少爷驾驶黑色沃尔沃期间禁止滑铲
+  if (state.skillActive && saveData.selectedChar === 'henanshaoye') {
+    state.slideTimer = 0;
+    if ((state.volvoBlockedTipTimer || 0) <= 0) {
+      state.volvoBlockedTipTimer = 0.9;
+      showComicPopup('黑色沃尔沃不能滑铲！');
+    }
+    return;
+  }
   if (!state.isGrounded) {
     state.velY = Math.min(state.velY, -18);
   }

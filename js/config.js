@@ -1,56 +1,125 @@
 /* ==========================================================================
-   核心配置数据：5位打工人、3位拦路BOSS、6大章节主题与36关路线数据
+   核心配置数据：6位打工人、3位拦路BOSS、6大章节主题与36关路线数据
    ========================================================================== */
+
+// 技能发动弹出文字默认停留时长配置（总计约 1.9 秒，较原 2.9 秒降低 1 秒）
+const SKILL_BANNER_CONFIG = {
+  extraDuration: 0.5,    // 在基础 1.4s 上增加 0.5s，总显示时长 1.9s
+  defaultDuration: 1.9   // 技能弹窗总停留时长
+};
+
+// 追击者距离格数配置（默认 3 格容错，河南少爷技能最高可扩至 5 格）
+const CHASE_DISTANCE_CONFIG = {
+  defaultGap: 3,         // 开局默认与追击者的距离格数（碰撞 3 次被追上）
+  maxGap: 5              // 河南少爷【上车跑路】可突破的最高距离格数上限
+};
+
 const CHARACTERS = [
   {
     id: 'xiaohe',
     name: '小贺',
     skillName: '拒绝加班',
-    mechTag: '加速并撞飞所有障碍物',
-    desc: '【拒绝加班】准点下班捍卫者！发动后大幅提速并进入无敌狂暴状态，直接撞飞前方一切障碍物与拦路同事。',
-    duration: 6.0,
-    shout: '拒绝加班！冲啊！',
-    modelPath: './final/player/xiaohe.glb'
+    mechTag: '短时极速无敌 + 推飞障碍',
+    desc: '【拒绝加班】准点下班捍卫者！短时间大幅提速并进入无敌冲刺，触碰障碍时把障碍推向两侧。',
+    duration: 3.8,
+    shout: '拒绝加班！都别挡路！',
+    modelPath: './final/player/xiaohe.glb',
+    portraitFile: 'xh.png',
+    skillConfig: {
+      speedMult: 1.55,
+      grantSmashScore: false,       // 取消撞飞加分
+      smashScore: 0,
+      enableSingleHandPush: true,   // 开启随机左右手单手推开动作
+      pushAnimDuration: 0.36
+    }
   },
   {
     id: 'yangyu',
     name: '洋芋',
     skillName: '偷偷摸鱼',
-    mechTag: '穿墙隐身 + 全车道磁铁吸金币',
-    desc: '【偷偷摸鱼】端着冰美式悄无声息溜走！进入带薪隐身状态直接穿透所有障碍物，同时开启全车道强力磁铁自动吸取金币。',
+    mechTag: '全车道金币磁吸 + 1次障碍穿模隐身',
+    desc: '【偷偷摸鱼】端着冰美式悄无声息溜走！全程开启全车道强力磁铁自动吸取金币，并附带1次隐身穿障护身，穿透1个障碍后立刻解除隐身但磁吸持续至结束。',
     duration: 6.5,
     shout: '偷偷摸鱼~看不见我！',
-    modelPath: './final/player/yangyu.glb'
+    modelPath: './final/player/yangyu.glb',
+    portraitFile: 'yy.png',
+    skillConfig: {
+      magnetAllLanes: true,         // 保持全车道金币磁吸
+      ghostCharges: 1,              // 隐身仅对 1 次障碍物生效，生效后取消隐身
+      ghostBreakShout: '差点被抓！现形啦！'
+    }
   },
   {
     id: 'xiaojiao',
     name: '小焦',
     skillName: '我开摆了',
-    mechTag: '离地悬浮自动巡航，彻底解放双手',
-    desc: '【我开摆了】彻底躺平，爱咋咋地！角色大字型离地悬浮高空自动巡航，无视一切地面与半空障碍并自动追逐金币，落地附带无敌保护。',
-    duration: 6.5,
+    mechTag: '超长离地悬浮巡航',
+    desc: '【我开摆了】彻底躺平，爱咋咋地！角色大字型离地悬浮高空超长自动巡航，无视一切地面与半空障碍，落地附带无敌保护。',
+    duration: 8.5,
     shout: '我开摆了！Zzz...',
-    modelPath: './final/player/xiaojiao.glb'
+    modelPath: './final/player/xiaojiao.glb',
+    portraitFile: 'xj.png',
+    skillConfig: {
+      autoCollectCoins: false,      // 取消自动吸取金币
+      floatHeight: 2.35,
+      landInvulnDuration: 1.2
+    }
   },
   {
     id: 'xinyue',
     name: '新月',
     skillName: '感恩戴德',
-    mechTag: '障碍物全变双倍金币，爆发刷分',
-    desc: '【感恩戴德】用职场正能量感化一切困难！瞬间将场上已有及后续出现的障碍物全部转化为双倍金币，技能期间金币收益翻倍！',
+    mechTag: '障碍物全变普通金币（无双倍、不充能）',
+    desc: '【感恩戴德】用职场正能量感化一切困难！瞬间将场上已有及后续出现的障碍物全部转化为普通金币且不增加技能能量。',
     duration: 6.0,
-    shout: '感恩戴德！全变金币！',
-    modelPath: './final/player/xinyue.glb'
+    shout: '感恩戴德！烦恼变金币！',
+    modelPath: './final/player/xinyue.glb',
+    portraitFile: 'xy.png',
+    skillConfig: {
+      convertObstaclesToCoins: true,
+      coinMultiplier: 1,                  // 取消双倍加分
+      convertedCoinGrantsEnergy: false    // 取消转化金币的充能效果
+    }
   },
   {
     id: 'wenwen',
     name: '雯雯',
-    skillName: '任劳任怨',
-    mechTag: '长效护盾 + 撞障不减速反加分',
-    desc: '【任劳任怨】超强执行力打工人！生成长效旋转文件咖啡护盾，撞到障碍物不仅不减速，还能直接解决障碍并额外奖励金币与加分。',
-    duration: 8.5,
-    shout: '好的收到！马上解决！',
-    modelPath: './final/player/wenwen.glb'
+    skillName: '冷静分析',
+    mechTag: '子弹时间降速45% + 闪避障碍盖章DONE!',
+    desc: '【冷静分析】临危不乱、高效拆解！进入6秒专注子弹时间，跑道与障碍物逼近速度减缓45%而自身变道/跳铲响应不变；每安全躲过一个障碍自动拍出DONE!印章并额外加分。',
+    duration: 6.0,
+    shout: '冷静分析！逐个击破！',
+    modelPath: './final/player/wenwen.glb',
+    portraitFile: 'ww.png',
+    skillConfig: {
+      worldTimeScale: 0.55,         // 全场跑道与障碍流速减缓 45%
+      playerControlNormal: true,    // 自身左右变道/跳铲响应速度保持正常
+      dodgeStampText: 'DONE!',      // 安全躲过障碍后盖章文本
+      dodgeBonusScore: 15           // 每次成功闪避盖章的额外加分
+    }
+  },
+  {
+    id: 'henanshaoye',
+    name: '河南少爷',
+    skillName: '上车跑路',
+    mechTag: '变身黑沃尔沃，最多拉开2格追击距离（禁跳铲）',
+    desc: '【上车跑路】召唤专属黑色沃尔沃轿车！上车瞬间拉开追击者1格距离，安全开完全程下车再拉开1格（可突破距离上限）；驾驶期间无法跳跃与滑铲，撞障触发安全气囊强制下车且不掉距离。',
+    duration: 5.0,
+    shout: '上车跑路！黑色沃尔沃启动！',
+    modelPath: './final/player/henanshaoye.glb',
+    portraitFile: 'hnsy.png',
+    skillConfig: {
+      vehicleType: 'volvo_black',
+      speedMult: 1.24,
+      initialDistanceGain: 1,       // 变身上车瞬间拉开 1 格距离
+      cleanFinishDistanceGain: 1,   // 全程未撞车下车后再拉开 1 格距离（共 +2 格）
+      maxDistanceGap: 5,            // 追击距离上限可扩展至 5 格
+      allowJump: false,             // 驾驶期间无法跳跃
+      allowSlide: false,            // 驾驶期间无法滑铲
+      crashEjectNoLoss: true,       // 撞车后安全气囊弹出强制下车，不掉距离、不减速
+      crashShout: '安全气囊护体！平安下车！',
+      cleanFinishShout: '丝滑停车！再甩开追击者1格！'
+    }
   }
 ];
 

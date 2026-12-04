@@ -18,6 +18,71 @@
   <link rel="icon" type="image/png" href="./icon/favicon-64.png" />
   <link rel="apple-touch-icon" href="./icon/share-cover.jpg" />
   <link rel="stylesheet" href="./css/style.css" />
+  <style>
+    /* 雯雯【冷静分析】子弹时间专注滤镜 */
+    #focus-vignette {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 12;
+      opacity: 0;
+      background: radial-gradient(circle at 50% 48%, rgba(116, 192, 252, 0.04) 44%, rgba(28, 126, 214, 0.38) 100%);
+      box-shadow: inset 0 0 38px rgba(51, 154, 240, 0.55);
+      transition: opacity 0.25s ease;
+    }
+    #focus-vignette.active {
+      opacity: 1;
+    }
+
+    /* 所有角色发动技能弹出文字：固定在顶部 HUD 下方红框区，显示时长降至 1.9 秒 */
+    .comic-popup.skill-stay {
+      top: 23% !important;
+      left: 50% !important;
+      max-width: 88%;
+      font-size: 20px;
+      line-height: 1.25;
+      padding: 6px 14px;
+      animation: skillPopupStay 1.9s cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+    }
+    @keyframes skillPopupStay {
+      0% {
+        opacity: 0;
+        transform: translate(-50%, -38%) scale(0.6) rotate(-4deg);
+      }
+      12% {
+        opacity: 1;
+        transform: translate(-50%, -52%) scale(1.08) rotate(-1.5deg);
+      }
+      20% {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(1.0) rotate(-1.5deg);
+      }
+      80% {
+        opacity: 1;
+        transform: translate(-50%, -52%) scale(1.01) rotate(-1deg);
+      }
+      100% {
+        opacity: 0;
+        transform: translate(-50%, -72%) scale(0.92) rotate(0deg);
+      }
+    }
+
+    /* 河南少爷突破 3 格上限（4~5 格）的额外追击距离徽标 */
+    .extra-gap-badge {
+      display: inline-block;
+      margin-left: 3px;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: #228be6;
+      color: #ffffff;
+      border: 2px solid #1a1a1a;
+      font-size: 11px;
+      font-weight: 900;
+      line-height: 1.35;
+      vertical-align: middle;
+      box-shadow: 1px 1px 0 #1a1a1a;
+    }
+  </style>
   <script src="./libs/three.min.js"></script>
   <script src="./libs/fflate.min.js"></script>
   <script src="./libs/FBXLoader.js"></script>
@@ -33,6 +98,7 @@
     <canvas id="game-canvas"></canvas>
     <div id="halftone-overlay"></div>
     <div id="speed-lines"></div>
+    <div id="focus-vignette"></div>
     <div id="danger-vignette"></div>
     <div id="comic-popups"></div>
     <div id="toast-msg">提示</div>
@@ -71,7 +137,7 @@
           <img id="menu-char-avatar" class="strip-avatar" data-portrait-id="xiaohe" alt="当前角色" />
           <div class="strip-info">
             <div class="strip-name">当前打工人：<span id="menu-char-name">小贺</span></div>
-            <div class="strip-skill" id="menu-char-skill">技能【拒绝加班】加速并撞飞所有障碍物</div>
+            <div class="strip-skill" id="menu-char-skill">技能【拒绝加班】短时极速无敌 + 随机单手推飞障碍（无加分）</div>
           </div>
         </div>
 
@@ -99,7 +165,7 @@
     <div id="char-select-ui">
       <div class="screen-top-bar">
         <button id="char-back-btn" class="comic-btn back-btn" type="button">‹</button>
-        <div class="skew-banner">选择打工人 · 5人</div>
+        <div class="skew-banner">选择打工人 · 6人</div>
         <div style="width:38px;"></div>
       </div>
 
